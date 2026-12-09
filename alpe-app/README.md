@@ -27,6 +27,13 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - Je kiest de dag en klikt op Inplannen; de inhaaldag verschijnt als training in de week. Weghalen kan met één klik.
 - Geen advies in herstel- en taperweken, en niet als je extra dag het gemis al opvangt.
 
+### Voeding per training
+
+- Bij elke training staat een blok **Voeding**: koolhydraten per uur en in totaal, hoeveel je drinkt, en een voorbeeld in bidons, gels en repen. Lange ritten per uur, met een tip om onderweg bij te vullen.
+- Verbruik komt uit de geplande wattages en je FTP. Eten per uur volgt gangbare richtlijnen: onder een uur niets, 1 tot 2,5 uur rustig 30 tot 45 g, langer of harder 60 tot 90 g. Lange ritten volgen de darmtraining van het plan (45 g, oplopend naar 80 g per uur).
+- **Gewicht** (bovenin) bepaalt het drinken (zweetverlies), het eten vooraf (1 tot 3 g per kilo) en het herstel daarna (1 g koolhydraten en 0,3 g eiwit per kilo).
+- **Weer**: binnen telt als warm; buiten gebruikt de app de gevoelstemperatuur uit de verwachting, of het maandgemiddelde voor Twente als er nog geen verwachting is. Kou: eten aan de bovenkant; warmte: meer drinken en meer zout.
+
 ### Extra trainingsdag
 
 - Zet vanaf een gekozen week een vierde dag aan (maandag, dinsdag, donderdag of zaterdag) met een maximale duur.

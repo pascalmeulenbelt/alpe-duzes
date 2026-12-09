@@ -1,7 +1,7 @@
 /* Alpe d'HuZes trainingsplan: interface, opslag en Strava-koppeling. */
 (function () {
   "use strict";
-  const P = window.AlpePlan, L = window.AlpeLogic, S = window.AlpeSeason;
+  const P = window.AlpePlan, L = window.AlpeLogic, S = window.AlpeSeason, F = window.AlpeFuel;
   const { DAY, START, EVENT, MONTHS, DAYN, KIND, PHASES, FOCUS, WEEKS, ZWIFT_END } = P;
   const minutes = P.minutes, fmtH = P.fmtH;
   const WEEKDAYS = ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"];
@@ -305,6 +305,29 @@
     return "";
   }
 
+  // Voeding voor deze training: verbruik, koolhydraten per uur, drinken en een voorbeeld
+  function fuelBlock(e) {
+    if (e.skip) return "";
+    const m = /^w(\d+)/.exec(e.id), week = m ? +m[1] : 0;
+    const pl = e.place || {};
+    // Temperatuur: de verwachting als die er is, anders het gemiddelde van de maand (Alpe-dag: juni in de Alpen).
+    const isEvent = e.w.kind === "event";
+    const tSrc = pl.f ? "verwachting" : "gemiddeld voor de maand";
+    const tmax = isEvent ? 24 : pl.f ? pl.f.tmax : S.normalTmax(e.date);
+    const r = F.plan(e.w, { ftp: state.ftp, kg: state.kg, week: week, where: pl.where, tmax: tmax, tfeel: pl.f ? pl.f.tfeel : null });
+    const liters = String(Math.round(r.ml / 100) / 10).replace(".", ",");
+    const head = r.optional ? "Eten mag, hoeft niet (tot 30 g)" : r.gPerH > 0 ? r.gPerH + " g koolhydraten per uur" + (r.event ? "" : " · " + r.total + " g totaal") : "Geen eten nodig";
+    const drink = r.event ? Math.round(r.mlLo / 100) / 10 + " tot " + Math.round(r.mlHi / 100) / 10 + " l per uur" : liters + " l drinken";
+    return "<details class='fuel'><summary><span class='fl'>Voeding</span><b>" + esc(head) + "</b><span class='sub'>" + esc(drink.replace(".", ",")) + "</span></summary>" +
+      "<div class='fuelbody'>" +
+      (r.event ? "" : "<div class='row sub'>Verbruik ongeveer " + r.kcal + " kcal, waarvan zo'n " + r.carbsBurn + " g koolhydraten (berekend uit de geplande wattages; je gewicht verandert dat niet, de wattages liggen vast).</div>") +
+      "<div class='row sub'>Drinken (" + Math.round(r.kg) + " kg, " + (pl.where === "buiten" || isEvent ? r.temp + "° " + (isEvent ? "in juni in de Alpen" : tSrc) : "binnen") + "): ongeveer " + String(r.mlH / 1000).replace(".", ",") + " l per uur.</div>" +
+      "<div class='row'>Waarom: " + esc(r.why) + ".</div>" +
+      "<div class='row'><b>Bijvoorbeeld:</b> " + esc(r.items.join(" + ")) + ".</div>" +
+      (r.tips.length ? "<ul>" + r.tips.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "") +
+      "</div></details>";
+  }
+
   // Daglicht, weer en de keuze buiten of binnen
   function placeBlock(e) {
     const pl = e.place;
@@ -456,6 +479,7 @@
       "<div class='s-title'><h3>" + esc(e.title) + "</h3><div class='chips'>" + chips + "</div></div></div>" +
       "<table class='steps'><tbody>" + stepRows(w) + "</tbody></table>" +
       "<div class='note'>" + esc(w.note) + "</div>" +
+      fuelBlock(e) +
       placeBlock(e) +
       matchBlock(e) +
       (openPanel === e.id ? ovPanel(e, wk) : "") +

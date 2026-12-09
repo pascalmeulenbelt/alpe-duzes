@@ -45,15 +45,19 @@
   // Winter: 1 december tot en met februari. Buiten lang rijden is dan onbetrouwbaar door kou, regen, gladheid en licht.
   function isWinter(dateMs) { const m = new Date(dateMs).getUTCMonth(); return m === 11 || m <= 1; }
 
+  // Gemiddelde middagtemperatuur per maand in Twente (KNMI-normalen, afgerond): voor ritten zonder verwachting.
+  const NORMAL_TMAX = [5, 6, 10, 14, 18, 21, 23, 23, 19, 14, 9, 6];
+  function normalTmax(dateMs) { return NORMAL_TMAX[new Date(dateMs).getUTCMonth()]; }
+
   // ---------- weer (Open-Meteo, geen sleutel nodig) ----------
   const FORECAST_URL = "https://api.open-meteo.com/v1/forecast?latitude=" + HOME.lat + "&longitude=" + HOME.lon +
-    "&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max" +
+    "&daily=weather_code,temperature_2m_min,temperature_2m_max,apparent_temperature_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max" +
     "&timezone=" + encodeURIComponent(HOME.tz) + "&forecast_days=16";
   function parseForecast(j) {
     const d = j && j.daily, out = {};
     if (!d || !Array.isArray(d.time)) return out;
     d.time.forEach(function (day, i) {
-      out[day] = { code: d.weather_code[i], tmin: d.temperature_2m_min[i], tmax: d.temperature_2m_max[i], rain: d.precipitation_sum[i],
+      out[day] = { code: d.weather_code[i], tmin: d.temperature_2m_min[i], tmax: d.temperature_2m_max[i], tfeel: d.apparent_temperature_max ? d.apparent_temperature_max[i] : null, rain: d.precipitation_sum[i],
         pop: d.precipitation_probability_max[i], wind: d.wind_speed_10m_max[i], gust: d.wind_gusts_10m_max[i] };
     });
     return out;
@@ -241,5 +245,5 @@
 
   g.AlpeSeason = { HOME, MARGIN, sunTimes, daylight, isWinter, FORECAST_URL, parseForecast, weatherVerdict, weatherLine,
     indoorize, fitDaylight, EXTRA_DAYS, extraAllowed, extraSession, recommendedStart, advice,
-    compMinutes, compSession, compDays };
+    compMinutes, compSession, compDays, normalTmax };
 })(typeof window !== "undefined" ? window : globalThis);
