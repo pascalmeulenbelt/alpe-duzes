@@ -109,9 +109,20 @@
     const base = baseSessions(wk), d = state.comp[wk.n];
     if (!d) return base;
     const t = Date.parse(d + "T00:00:00Z"), key = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(t).getUTCDay()];
-    const loss = weekLoss(wk);
-    const c = S.compSession(wk, t, key, loss.rest || 60, loss.indoor.length ? compWhy(loss.indoor) : "een gemiste buitenrit");
+    const loss = weekLoss(wk), cp = compPlan(wk.n, t, loss.rest || 60);
+    const c = S.compSession(wk, t, key, cp.min, loss.rest || 60, loss.indoor.length ? compWhy(loss.indoor) : "een gemiste buitenrit", cp.where);
     return base.concat([c]);
+  }
+  // Waar en hoe lang een inhaaldag wordt: binnen nooit langer dan je binnenlimiet, buiten binnen het daglicht.
+  function compPlan(n, t, rest) {
+    const o = state.ov["w" + n + "c"] || {}, d = iso(t), v = S.weatherVerdict(wx[d] || null);
+    let where;
+    if (o.where) where = o.where;
+    else if (v) where = v.level === "slecht" ? "binnen" : "buiten";
+    else where = S.isWinter(t) ? "binnen" : "buiten";
+    const full = S.compMinutes(rest);
+    const cap = where === "binnen" ? state.season.indoorMax : Math.floor(S.daylight(t).usable / 15) * 15;
+    return { where: where, min: Math.max(45, Math.min(full, cap)), full: full, v: v };
   }
   function weekEff(wk) { return weekSessions(wk).map(eff).sort(function (a, b) { return a.date - b.date; }); }
   function isDone(e) { return !e.skip && (!!state.done[e.id] || !!(matches[e.id] && matches[e.id].act)); }
@@ -350,7 +361,8 @@
       const t = Date.parse(planned + "T00:00:00Z");
       const still = loss.rest >= 30;
       el.hidden = false; el.className = "compadvice planned";
-      el.innerHTML = "<b>Inhaaldag ingepland</b><p>" + esc(dshort(t)) + ": zone 2, " + fmtH(S.compMinutes(loss.rest || 60)) + ". " +
+      const cpp = compPlan(wk.n, t, loss.rest || 60);
+      el.innerHTML = "<b>Inhaaldag ingepland</b><p>" + esc(dshort(t)) + ": zone 2, " + fmtH(cpp.min) + (cpp.where === "binnen" ? " op Zwift" : " buiten") + ". " +
         (still ? "Dat vangt op wat je mist door " + esc(compWhy(loss.indoor)) + "." : "Je mist deze week niets meer door binnenritten; de inhaaldag is niet meer nodig.") + "</p>" +
         "<div class='actions'><button class='btn' type='button' data-cact='remove' data-week='" + wk.n + "'>Inhaaldag weghalen</button></div>";
       return;
@@ -368,25 +380,42 @@
     const taken = {};
     loss.list.forEach(function (e) { taken[iso(e.date)] = true; });
     const days = S.compDays(wk, taken, today, wx);
-    const min = S.compMinutes(loss.rest);
     el.hidden = false; el.className = "compadvice";
     if (!days.length) {
       el.innerHTML = "<b>Advies: deze week niet inhalen</b><p>Je mist " + fmtH(loss.rest) + " door " + esc(compWhy(loss.indoor)) + ", maar er is geen geschikte vrije dag meer. Laat het gaan: niet dubbel trainen en woensdag niet zwaarder maken.</p>";
       return;
     }
-    const best = days[0];
+    // Buitendagen met goed weer eerst: daar kun je het hele gemis inhalen, op Zwift hooguit je binnenlimiet.
+    days.forEach(function (d) { d.cp = compPlan(wk.n, d.date, loss.rest); d.score += d.cp.where === "buiten" ? 0.8 : 0; });
+    days.sort(function (a, b) { return b.score - a.score; });
     const opts = days.map(function (d, i) {
-      const wtxt = d.v ? (d.v.level === "slecht" ? " · binnenweer" : d.v.level === "matig" ? " · wisselvallig" : " · buitenweer") : "";
-      return "<option value='" + d.iso + "'" + (i === 0 ? " selected" : "") + ">" + dshort(d.date) + (i === 0 ? " (advies)" : "") + wtxt + "</option>";
+      return "<option value='" + d.iso + "'" + (i === 0 ? " selected" : "") + ">" + dshort(d.date) + " · " + (d.cp.where === "binnen" ? "Zwift " : "buiten ") + fmtH(d.cp.min) + (i === 0 ? " (advies)" : "") + "</option>";
     }).join("");
-    const li = S.daylight(best.date);
+    compDaysCache = { n: wk.n, rest: loss.rest, days: days };
     el.innerHTML = "<b>Advies: pak een extra dag</b>" +
       "<p>Door " + esc(compWhy(loss.indoor)) + " mis je deze week " + fmtH(loss.rest) + (loss.covered ? " (je extra dag vangt al " + fmtH(loss.covered) + " op)" : "") + ". Haal dat in met tijd, niet met intensiteit: woensdag en vrijdag blijven zoals ze zijn.</p>" +
-      "<div class='comptraining'><span class='chip kind' style='background:var(--k-duur)'>Duur</span><b>Zone 2 · " + fmtH(min) + "</b><span class='sub'>" + watts(65) + "–" + watts(72) + " W, hartslag onder 145, 85 tot 90 rpm. Buiten als het kan; binnen wordt hij maximaal " + fmtH(state.season.indoorMax) + ".</span></div>" +
-      "<p class='sub'>Beste dag: " + esc(dshort(best.date)) + ", " + esc(best.why) + (best.v ? "; " + esc(S.weatherLine(wx[best.iso])) : "") + ". Goed rijlicht " + li.fromTxt + " tot " + li.toTxt + ".</p>" +
+      "<div id='compBox'></div>" +
       "<div class='fields'><label class='f' for='compDay'>Dag<select id='compDay'>" + opts + "</select></label>" +
       "<button class='btn primary' type='button' data-cact='plan' data-week='" + wk.n + "'>Inplannen</button></div>";
+    renderCompBox(days[0]);
   }
+  let compDaysCache = null;
+  // Training en dag-uitleg voor de gekozen dag
+  function renderCompBox(d) {
+    const box = $("compBox");
+    if (!box || !d) return;
+    const cp = d.cp, rest = compDaysCache ? compDaysCache.rest : 0, li = S.daylight(d.date);
+    const left = rest - cp.min;
+    box.innerHTML = "<div class='comptraining'><span class='chip kind' style='background:var(--k-duur)'>Duur</span><b>Zone 2 · " + fmtH(cp.min) + (cp.where === "binnen" ? " op Zwift" : " buiten") + "</b>" +
+      "<span class='sub'>" + watts(65) + "–" + watts(72) + " W, hartslag onder 145, 85 tot 90 rpm." +
+      (cp.where === "binnen" ? " Op Zwift nooit langer dan " + fmtH(state.season.indoorMax) + (left >= 15 ? ": de overige " + fmtH(left) + " laat je gaan." : ".") : (left >= 15 ? " Ingekort tot het daglicht." : "")) + "</span></div>" +
+      "<p class='sub'>" + esc(dshort(d.date)) + ": " + esc(d.why) + (d.v ? ". Weer: " + esc(S.weatherLine(wx[d.iso])) : (cp.where === "binnen" ? ". Nog geen weersverwachting; in de winter rekent de app op Zwift" : "")) +
+      (cp.where === "buiten" ? ". Goed rijlicht " + li.fromTxt + " tot " + li.toTxt + ", vertrek uiterlijk " + li.latestStart(cp.min) : "") + ".</p>";
+  }
+  $("wkComp").addEventListener("change", function (ev) {
+    if (ev.target.id !== "compDay" || !compDaysCache) return;
+    renderCompBox(compDaysCache.days.find(function (d) { return d.iso === ev.target.value; }));
+  });
   $("wkComp").addEventListener("click", function (ev) {
     const b = ev.target.closest("[data-cact]");
     if (!b) return;

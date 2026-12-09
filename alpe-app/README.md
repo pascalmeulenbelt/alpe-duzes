@@ -23,7 +23,7 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 ### Inhaaldag na een binnenrit
 
 - Gaat een training naar binnen en mis je daardoor die week meer dan een half uur, dan verschijnt bovenaan de week een advies: pak een extra dag.
-- De inhaaltraining is altijd zone 2, zo lang als wat je mist (afgerond op 15 minuten, 45 minuten tot 3 uur). Woensdag en vrijdag veranderen niet.
+- De inhaaltraining is altijd zone 2, zo lang als wat je mist (afgerond op 15 minuten, 45 minuten tot 3 uur). Op Zwift nooit langer dan je binnenlimiet (standaard 1:30); de rest laat je gaan. Buiten binnen het daglicht. Woensdag en vrijdag veranderen niet.
 - De app stelt de beste vrije dag voor: zaterdag, dan donderdag, dan maandag; dinsdag liever niet (dag voor de harde woensdag). Droog weer telt mee.
 - Je kiest de dag en klikt op Inplannen; de inhaaldag verschijnt als training in de week. Weghalen kan met één klik.
 - Geen advies in herstel- en taperweken, en niet als je extra dag het gemis al opvangt.

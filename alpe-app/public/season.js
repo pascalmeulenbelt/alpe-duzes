@@ -157,10 +157,12 @@
   };
   // Hoe lang de inhaaltraining wordt: het gemiste volume, afgerond op 15 minuten, tussen 45 minuten en 3 uur.
   function compMinutes(lost) { return Math.max(45, Math.min(180, Math.round(lost / 15) * 15)); }
-  function compSession(wk, dateMs, dayKey, lost, why) {
-    const min = compMinutes(lost);
+  // min: de duur die past bij waar je rijdt (binnen nooit langer dan je binnenlimiet).
+  function compSession(wk, dateMs, dayKey, min, lost, why, where) {
+    const indoor = where === "binnen";
+    const rest = lost - min;
     const w = P.z2(min, "Inhaaldag voor " + why + ". Puur zone 2, hartslag onder 145: je haalt volume in, geen intensiteit. " +
-      "Kan het buiten, rijd hem dan buiten; anders maakt de app er een binnenversie van.");
+      (indoor ? "Op Zwift houd je het bij " + P.fmtH(min) + (rest >= 15 ? "; de overige " + P.fmtH(rest) + " laat je gaan. Niet dubbel trainen." : ".") : "Buiten, binnen het daglicht."));
     w.rpm = "85 tot 90 rpm";
     w.comp = { lost: lost };
     return { id: "w" + wk.n + "c", week: wk.n, day: dayKey, date: dateMs, w: w, title: "Inhaaldag · zone 2 " + P.fmtH(min), comp: true };
