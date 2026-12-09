@@ -15,7 +15,8 @@
     const o = Object.assign({ v: 1, ftp: 237, kg: 80, done: {}, ov: {}, links: {}, unlinks: {}, icu: {}, updatedAt: 0 }, s || {});
     o.season = Object.assign({ indoorMax: 90 }, o.season || {});
     o.extra = Object.assign({ on: false, fromWeek: 0, day: "sat", max: 90 }, o.extra || {});
-    o.comp = Object.assign({}, o.comp || {});   // inhaaldag per week: { weeknummer: 'YYYY-MM-DD' }
+    o.comp = Object.assign({}, o.comp || {});
+    o.ftpLog = Array.isArray(o.ftpLog) ? o.ftpLog : [];   // [{ date, ftp, prev, src }]   // inhaaldag per week: { weeknummer: 'YYYY-MM-DD' }
     return o;
   }
   state = normalize(state);
@@ -163,7 +164,7 @@
       lab.appendChild(s);
     });
     $("legend").innerHTML = "<span>Balkhoogte = geplande uren, kleur = hoeveel er gedaan is</span>" +
-      ["duur", "tempo", "sst", "drempel"].map(function (k) { return '<span><i style="background:' + cssVar(KIND[k][1]) + '"></i>' + KIND[k][0] + "</span>"; }).join("");
+      ["duur", "tempo", "sst", "drempel", "test"].map(function (k) { return '<span><i style="background:' + cssVar(KIND[k][1]) + '"></i>' + KIND[k][0] + "</span>"; }).join("");
   }
 
   // ---------- weekweergave ----------
@@ -305,6 +306,29 @@
     }
     if (e.date <= todayUTC()) return "<div class='match'><div class='row sub'>Geen rit op Strava op " + dshort(e.date) + ".</div></div>";
     return "";
+  }
+
+  // FTP-test: 20-minutengemiddelde invullen, FTP = 95% daarvan
+  function testBlock(e) {
+    const done = state.ftpLog.find(function (x) { return x.sid === e.id; });
+    if (done) {
+      const d = done.ftp - done.prev, pct = Math.round(d / done.prev * 1000) / 10;
+      return "<div class='ftptest done'><div class='row'><b>Getest: FTP " + done.prev + " → " + done.ftp + " W</b><span class='sub'>" + (d >= 0 ? "+" : "−") + Math.abs(d) + " W (" + (d >= 0 ? "+" : "−") + String(Math.abs(pct)).replace(".", ",") + "%) · " + (done.avg ? "20 min gemiddeld " + done.avg + " W" : esc(done.src)) + "</span></div>" +
+        "<div class='row sub'>Alle wattages in het schema rekenen nu met " + done.ftp + " W.</div>" +
+        "<div class='row'><button class='linkbtn' type='button' data-act='ftpundo' data-sid='" + e.id + "'>Ongedaan maken</button></div></div>";
+    }
+    return "<div class='ftptest'><div class='row'><b>Uitslag invullen</b><span class='sub'>Huidige FTP " + state.ftp + " W</span></div>" +
+      "<div class='fields'><label class='f' for='ftpavg-" + e.id + "'>Gemiddeld vermogen over 20 minuten<input id='ftpavg-" + e.id + "' type='number' inputmode='numeric' min='100' max='500' placeholder='bijv. " + Math.round(state.ftp / 0.95) + "' data-sid='" + e.id + "'></label>" +
+      "<span class='sub' id='ftpprev-" + e.id + "'></span>" +
+      "<button class='btn primary' type='button' data-act='ftpset' data-sid='" + e.id + "'>FTP overnemen</button></div>" +
+      "<div class='row sub'>Rijd je de FTP Test in Zwift, dan stelt Zwift zelf een nieuwe FTP voor; dat is dezelfde berekening. Vul dan je 20-minutengemiddelde hier in.</div></div>";
+  }
+  function setFtp(nv, src, sid, avg) {
+    const prev = state.ftp;
+    state.ftpLog = state.ftpLog.filter(function (x) { return !sid || x.sid !== sid; });
+    state.ftpLog.push({ date: iso(todayUTC()), ftp: nv, prev: prev, src: src, sid: sid || null, avg: avg || null });
+    state.ftp = nv; syncInputs(); save(); rematch(); renderAll();
+    toast("FTP " + prev + " → " + nv + " W. Alle wattages in het schema zijn bijgewerkt.");
   }
 
   // Eten per dag: koolhydraten afgestemd op vandaag en morgen, stapelen voor de Alpe
@@ -575,6 +599,7 @@
       "<div class='s-title'><h3>" + esc(e.title) + "</h3><div class='chips'>" + chips + "</div></div></div>" +
       "<table class='steps'><tbody>" + stepRows(w) + "</tbody></table>" +
       "<div class='note'>" + esc(w.note) + "</div>" +
+      (w.kind === "test" && !e.skip ? testBlock(e) : "") +
       fuelBlock(e) +
       placeBlock(e) +
       matchBlock(e) +
@@ -650,6 +675,16 @@
   }
   api("/api/intervals").then(function (r) { icu.configured = !!(r && r.configured); renderIcuBar(); }).catch(function () {});
 
+  $("sessions").addEventListener("input", function (ev) {
+    const t = ev.target;
+    if (!t.id || t.id.indexOf("ftpavg-") !== 0) return;
+    const avg = +t.value, out = $("ftpprev-" + t.dataset.sid);
+    if (!out) return;
+    if (avg >= 100 && avg <= 500) {
+      const nv = Math.round(avg * 0.95), d = nv - state.ftp;
+      out.textContent = "Nieuwe FTP " + nv + " W (" + (d >= 0 ? "+" : "−") + Math.abs(d) + " W)";
+    } else out.textContent = "";
+  });
   // Klikken in kaarten (aanpassen, koppelen)
   $("sessions").addEventListener("click", function (ev) {
     const b = ev.target.closest("[data-act]");
@@ -670,6 +705,22 @@
       if (s) delete state.done[sid];
       openPanel = null; save(); rematch(); renderAll(); icuResync(sid);
       toast(s ? "Overgeslagen. Volgende training gewoon volgens plan." : (m ? "Aangepast naar " + fmtH(+m) + "." : "Opgeslagen."));
+      return;
+    }
+    if (act === "ftpset") {
+      const inp = $("ftpavg-" + sid), avg = Math.round(+inp.value);
+      if (!(avg >= 100 && avg <= 500)) { toast("Vul je gemiddelde vermogen over de 20 minuten in, tussen 100 en 500 W."); inp.focus(); return; }
+      const nv = Math.round(avg * 0.95);
+      state.done[sid] = true;
+      setFtp(nv, "20-minutentest", sid, avg);
+      return;
+    }
+    if (act === "ftpundo") {
+      const x = state.ftpLog.find(function (y) { return y.sid === sid; });
+      if (!x) return;
+      state.ftpLog = state.ftpLog.filter(function (y) { return y !== x; });
+      state.ftp = x.prev; syncInputs(); save(); rematch(); renderAll();
+      toast("Terug naar FTP " + x.prev + " W.");
       return;
     }
     if (act === "where") {
@@ -984,7 +1035,7 @@
   function syncInputs() { $("ftp").value = state.ftp; $("kg").value = state.kg; }
   $("ftp").addEventListener("change", function (e) {
     const v = Math.round(+e.target.value);
-    if (v >= 120 && v <= 450) { state.ftp = v; save(); rematch(); renderAll(); toast("FTP " + v + " W: alle wattages zijn bijgewerkt."); }
+    if (v >= 120 && v <= 450) { if (v !== state.ftp) setFtp(v, "handmatig aangepast"); }
     else { e.target.value = state.ftp; toast("Vul een FTP tussen 120 en 450 W in."); }
   });
   $("kg").addEventListener("change", function (e) { const v = +e.target.value; if (v >= 45 && v <= 140) { state.kg = v; save(); renderAll(); } else e.target.value = state.kg; });
@@ -995,7 +1046,7 @@
   $("syncBtn").addEventListener("click", syncStrava);
   $("ftpApply").addEventListener("click", function () {
     if (!me || !me.ftp) return;
-    state.ftp = me.ftp; syncInputs(); save(); rematch(); renderAll(); toast("FTP " + me.ftp + " W: alle wattages zijn bijgewerkt.");
+    setFtp(me.ftp, "overgenomen uit Strava");
   });
   $("logoutBtn").addEventListener("click", async function () {
     try { await api("/api/auth/logout", { method: "POST" }); } catch (e) {}

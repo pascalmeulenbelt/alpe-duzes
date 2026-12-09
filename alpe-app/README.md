@@ -43,6 +43,13 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - Alpe: 1 en 2 juni stapelen (8 tot 10 g/kg, makkelijk verteerbaar), 3 juni ontbijt 2 tot 3 g/kg drie uur voor de start, 4 juni herstel.
 - Eiwit 1,6 g per kilo per dag, verdeeld over vier momenten. Afvallen alleen op rustdagen en niet in de laatste weken.
 
+### FTP-test
+
+- Op de woensdag na elke herstelweek staat een 20-minutentest: week 5, 9, 13, 17, 21 en 25. Hij vervangt de harde training van die dag.
+- Op Zwift: Training, FTP-tests, de gewone FTP Test (lange versie, 20 minuten).
+- Bij de test vul je je gemiddelde vermogen over de 20 minuten in; de app neemt 95% daarvan als nieuwe FTP en alle wattages in het schema schuiven mee. Ongedaan maken kan.
+- Elke FTP-wijziging (test, handmatig of uit Strava) wordt bijgehouden.
+
 ### Extra trainingsdag
 
 - Zet vanaf een gekozen week een vierde dag aan (maandag, dinsdag, donderdag of zaterdag) met een maximale duur.

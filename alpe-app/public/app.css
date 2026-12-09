@@ -303,3 +303,12 @@ nav.tabs::-webkit-scrollbar { display: none }
 
 .compadvice .move { display: grid; gap: 8px }
 .compadvice .alt { display: grid; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 2px }
+
+/* FTP-test */
+.ftptest { border-top: 1px solid var(--line); padding: 10px 14px; display: grid; gap: 6px; font-size: 13.5px; background: color-mix(in srgb, var(--k-test) 7%, var(--surface)) }
+.ftptest.done { background: color-mix(in srgb, var(--ok) 9%, var(--surface)) }
+.ftptest .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px }
+.ftptest .sub { color: var(--muted); font-size: 12.5px }
+.ftptest .fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px }
+.ftptest label.f { display: grid; gap: 3px; font-size: 13px; color: var(--muted) }
+.ftptest input { width: 120px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); font-family: var(--font-data) }
