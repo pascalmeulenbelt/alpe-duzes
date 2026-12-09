@@ -1,5 +1,5 @@
 // Offline-ondersteuning: de app zelf werkt zonder netwerk, Strava en opslag niet.
-const VERSION = "alpe-v13";
+const VERSION = "alpe-v14";
 const SHELL = ["/", "/index.html", "/app.css", "/plan.js", "/logic.js", "/season.js", "/fuel.js", "/diet.js", "/app.js", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (e) => {

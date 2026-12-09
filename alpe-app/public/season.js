@@ -166,7 +166,7 @@
     const indoor = where === "binnen";
     const rest = lost - min;
     const w = P.z2(min, "Inhaaldag voor " + why + ". Puur zone 2, hartslag onder 145: je haalt volume in, geen intensiteit. " +
-      (indoor ? "Op Zwift houd je het bij " + P.fmtH(min) + (rest >= 15 ? "; de overige " + P.fmtH(rest) + " laat je gaan. Niet dubbel trainen." : ".") : "Buiten, binnen het daglicht."));
+      (indoor ? "Op Zwift houd je het bij " + P.fmtH(min) + (rest >= 15 ? "; de overige " + P.fmtH(rest) + " laat je gaan. Niet dubbel trainen." : ".") : "Buiten, binnen het daglicht. Moet hij toch naar binnen, dan wordt hij maximaal je binnenlimiet."));
     w.rpm = "85 tot 90 rpm";
     w.comp = { lost: lost };
     return { id: "w" + wk.n + "c", week: wk.n, day: dayKey, date: dateMs, w: w, title: "Inhaaldag · zone 2 " + P.fmtH(min), comp: true };

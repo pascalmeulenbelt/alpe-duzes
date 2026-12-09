@@ -121,6 +121,7 @@
     else if (v) where = v.level === "slecht" ? "binnen" : "buiten";
     else where = S.isWinter(t) ? "binnen" : "buiten";
     const full = S.compMinutes(rest);
+    // Binnen nooit langer dan je binnenlimiet (standaard 1:30); buiten zo lang als nodig, binnen het daglicht.
     const cap = where === "binnen" ? state.season.indoorMax : Math.floor(S.daylight(t).usable / 15) * 15;
     return { where: where, min: Math.max(45, Math.min(full, cap)), full: full, v: v };
   }
@@ -471,7 +472,8 @@
     const left = rest - cp.min;
     box.innerHTML = "<div class='comptraining'><span class='chip kind' style='background:var(--k-duur)'>Duur</span><b>Zone 2 · " + fmtH(cp.min) + (cp.where === "binnen" ? " op Zwift" : " buiten") + "</b>" +
       "<span class='sub'>" + watts(65) + "–" + watts(72) + " W, hartslag onder 145, 85 tot 90 rpm." +
-      (cp.where === "binnen" ? " Op Zwift nooit langer dan " + fmtH(state.season.indoorMax) + (left >= 15 ? ": de overige " + fmtH(left) + " laat je gaan." : ".") : (left >= 15 ? " Ingekort tot het daglicht." : "")) + "</span></div>" +
+      (cp.where === "binnen" ? " Op Zwift nooit langer dan " + fmtH(state.season.indoorMax) + (left >= 15 ? ": de overige " + fmtH(left) + " laat je gaan, niet dubbel trainen." : ".") :
+        " Buiten mag hij langer dan op Zwift" + (left >= 15 ? "; ingekort tot het daglicht." : ". Wordt het toch binnen, dan maakt de app er " + fmtH(Math.min(cp.min, state.season.indoorMax)) + " op Zwift van.")) + "</span></div>" +
       "<p class='sub'>" + esc(dshort(d.date)) + ": " + esc(d.why) + (d.v ? ". Weer: " + esc(S.weatherLine(wx[d.iso])) : (cp.where === "binnen" ? ". Nog geen weersverwachting; in de winter rekent de app op Zwift" : "")) +
       (cp.where === "buiten" ? ". Goed rijlicht " + li.fromTxt + " tot " + li.toTxt + ", vertrek uiterlijk " + li.latestStart(cp.min) : "") + ".</p>";
   }
