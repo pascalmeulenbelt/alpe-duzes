@@ -258,3 +258,18 @@ table.sched { border-collapse: collapse; width: 100%; min-width: 640px; font-siz
 nav.tabs { overflow-x: auto; scrollbar-width: none }
 nav.tabs::-webkit-scrollbar { display: none }
 @media (max-width: 480px) { nav.tabs a { font-size: 15px; padding: 4px 7px; letter-spacing: .02em; white-space: nowrap } }
+
+/* inhaaldag-advies */
+.compadvice { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--sign); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; max-width: 72ch; display: grid; gap: 8px }
+.compadvice.planned { border-left-color: var(--accent) }
+.compadvice.ok { border-left-color: var(--ok) }
+.compadvice b { font-family: var(--font-display); font-size: 18px; font-weight: 600 }
+.compadvice p { margin: 0; font-size: 14px }
+.compadvice .sub { color: var(--muted); font-size: 13px }
+.compadvice .fields { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end }
+.compadvice label.f { display: grid; gap: 3px; font-size: 13px; color: var(--muted) }
+.compadvice select { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; max-width: 100% }
+.compadvice .actions { display: flex; gap: 8px; flex-wrap: wrap }
+.comptraining { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; background: var(--bg); border-radius: 6px; padding: 8px 10px }
+.comptraining b { font-size: 16px }
+.comptraining .sub { flex-basis: 100% }

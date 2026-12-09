@@ -146,6 +146,39 @@
     return { id: "w" + wk.n + "x", week: wk.n, day: cfg.day, date: date, w: w, title: P.titleOf(w, cfg.day) + " · extra", extra: true };
   }
 
+  // ---------- inhaaldag ----------
+  // Als een training naar binnen gaat, mis je volume. Dat vang je op met tijd in zone 2, nooit met extra intensiteit.
+  const COMP_PREF = { sat: 3, thu: 2.5, mon: 1.5, tue: 1 };
+  const COMP_WHY = {
+    sat: "dag voor je zondag, en in het weekend heb je daglicht",
+    thu: "dag na je harde woensdag: rustig rijden helpt juist herstel",
+    mon: "kan, maar kort en rustig na je zondag",
+    tue: "liever niet: de dag voor je harde woensdag"
+  };
+  // Hoe lang de inhaaltraining wordt: het gemiste volume, afgerond op 15 minuten, tussen 45 minuten en 3 uur.
+  function compMinutes(lost) { return Math.max(45, Math.min(180, Math.round(lost / 15) * 15)); }
+  function compSession(wk, dateMs, dayKey, lost, why) {
+    const min = compMinutes(lost);
+    const w = P.z2(min, "Inhaaldag voor " + why + ". Puur zone 2, hartslag onder 145: je haalt volume in, geen intensiteit. " +
+      "Kan het buiten, rijd hem dan buiten; anders maakt de app er een binnenversie van.");
+    w.rpm = "85 tot 90 rpm";
+    w.comp = { lost: lost };
+    return { id: "w" + wk.n + "c", week: wk.n, day: dayKey, date: dateMs, w: w, title: "Inhaaldag · zone 2 " + P.fmtH(min), comp: true };
+  }
+  // Vrije dagen in de week om in te halen, beste eerst. taken: { 'YYYY-MM-DD': true } voor dagen met een training.
+  function compDays(wk, taken, today, wxByDate) {
+    const keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    const out = [];
+    for (let d = 0; d < 7; d++) {
+      const t = wk.mon + d * DAY, k = keys[d], iso = new Date(t).toISOString().slice(0, 10);
+      if (t < today || taken[iso] || !(k in COMP_PREF)) continue;
+      const v = weatherVerdict(wxByDate ? wxByDate[iso] : null);
+      const score = COMP_PREF[k] + (v ? (v.level === "goed" ? 1 : v.level === "matig" ? 0.5 : 0) : 0.4);
+      out.push({ date: t, iso: iso, day: k, score: score, v: v, why: COMP_WHY[k] });
+    }
+    return out.sort(function (a, b) { return b.score - a.score; });
+  }
+
   // ---------- advies ----------
   // ctx: { cur, cfg, indoorMax, freeRides: [{date, min}], avgHours }
   function sundayCap(n, indoorMax) {
@@ -205,5 +238,6 @@
   function fmt(m) { return P.fmtH(m) + " uur"; }
 
   g.AlpeSeason = { HOME, MARGIN, sunTimes, daylight, isWinter, FORECAST_URL, parseForecast, weatherVerdict, weatherLine,
-    indoorize, fitDaylight, EXTRA_DAYS, extraAllowed, extraSession, recommendedStart, advice };
+    indoorize, fitDaylight, EXTRA_DAYS, extraAllowed, extraSession, recommendedStart, advice,
+    compMinutes, compSession, compDays };
 })(typeof window !== "undefined" ? window : globalThis);

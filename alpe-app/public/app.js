@@ -15,6 +15,7 @@
     const o = Object.assign({ v: 1, ftp: 237, kg: 80, done: {}, ov: {}, links: {}, unlinks: {}, icu: {}, updatedAt: 0 }, s || {});
     o.season = Object.assign({ indoorMax: 90 }, o.season || {});
     o.extra = Object.assign({ on: false, fromWeek: 0, day: "sat", max: 90 }, o.extra || {});
+    o.comp = Object.assign({}, o.comp || {});   // inhaaldag per week: { weeknummer: 'YYYY-MM-DD' }
     return o;
   }
   state = normalize(state);
@@ -83,12 +84,34 @@
     const place = placeOf(s, date, w);
     if (place.where === "binnen") w = S.indoorize(w, state.season.indoorMax, s.day);
     else if (place.where === "buiten" && place.light && date >= todayUTC()) w = S.fitDaylight(w, place.light.usable, s.day);
-    return { id: s.id, day: s.day, base: s, w: w, date: date, title: w === s.w ? s.title : w.title, skip: !!o.skip, ov: o, place: place, extra: !!s.extra, moved: !!o.date && o.date !== iso(s.date) };
+    return { id: s.id, day: s.day, base: s, w: w, date: date, title: w === s.w ? s.title : w.title, skip: !!o.skip, ov: o, place: place, extra: !!s.extra, comp: !!s.comp, moved: !!o.date && o.date !== iso(s.date) };
   }
-  // Alle trainingen van een week, inclusief de extra dag als die aan staat.
-  function weekSessions(wk) {
+  // Trainingen van een week zonder inhaaldag: het plan plus de extra dag als die aan staat.
+  function baseSessions(wk) {
     const x = S.extraSession(wk, state.extra);
     return x ? wk.sessions.concat([x]) : wk.sessions;
+  }
+  // Hoeveel mis je deze week doordat trainingen naar binnen gaan, en hoeveel vangt de extra dag al op?
+  function weekLoss(wk) {
+    const list = baseSessions(wk).map(eff).filter(function (e) { return !e.skip; });
+    const indoor = list.filter(function (e) { return e.w.indoor; });
+    const lost = indoor.reduce(function (a, e) { return a + (e.w.indoor.from - e.w.indoor.to); }, 0);
+    const ex = list.find(function (e) { return e.extra; });
+    const covered = ex ? Math.min(lost, minutes(ex.w)) : 0;
+    return { indoor: indoor, lost: lost, covered: covered, rest: Math.max(0, lost - covered), extra: ex, list: list };
+  }
+  function compWhy(indoor) {
+    return indoor.length === 1 ? "je " + DAYLONG[indoor[0].day] + " binnen (" + fmtH(indoor[0].w.indoor.from) + " buiten werd " + fmtH(indoor[0].w.indoor.to) + ")" : indoor.length + " binnenritten deze week";
+  }
+  const DAYLONG = { mon: "maandag", tue: "dinsdag", wed: "woensdag", thu: "donderdag", fri: "vrijdag", sat: "zaterdag", sun: "zondag" };
+  // Alle trainingen van een week, inclusief een ingeplande inhaaldag.
+  function weekSessions(wk) {
+    const base = baseSessions(wk), d = state.comp[wk.n];
+    if (!d) return base;
+    const t = Date.parse(d + "T00:00:00Z"), key = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(t).getUTCDay()];
+    const loss = weekLoss(wk);
+    const c = S.compSession(wk, t, key, loss.rest || 60, loss.indoor.length ? compWhy(loss.indoor) : "een gemiste buitenrit");
+    return base.concat([c]);
   }
   function weekEff(wk) { return weekSessions(wk).map(eff).sort(function (a, b) { return a.date - b.date; }); }
   function isDone(e) { return !e.skip && (!!state.done[e.id] || !!(matches[e.id] && matches[e.id].act)); }
@@ -149,6 +172,7 @@
     acts.forEach(function (a) { const t = Date.parse(a.date + "T00:00:00Z"); if (t >= wk.mon && t <= sun) { ridden += a.moving / 60; any = true; } });
     $("wkStrava").textContent = me && me.connected && lastSync ? (any ? fmtH(ridden) : "0:00") : "–";
     $("wkFocus").innerHTML = "<b>Focus van de week</b>" + esc(FOCUS[wk.n] || wk.phase.text);
+    renderCompAdvice(wk);
     $("prevWk").disabled = selWeek === 0; $("nextWk").disabled = selWeek === 30;
     const box = $("sessions"); box.innerHTML = "";
     list.forEach(function (e) { box.appendChild(sessionCard(e, wk)); });
@@ -315,6 +339,72 @@
       "<button class='btn' type='button' data-act='ovclose' data-sid='" + e.id + "'>Annuleren</button></div></div>";
   }
 
+  // Advies bovenaan de week: training naar binnen, dus een inhaaldag voorstellen
+  function renderCompAdvice(wk) {
+    const el = $("wkComp");
+    const planned = state.comp[wk.n];
+    const loss = weekLoss(wk);
+    const today = todayUTC(), weekEnd = wk.mon + 7 * DAY;
+    if (weekEnd <= today && !planned) { el.hidden = true; return; }
+    if (planned) {
+      const t = Date.parse(planned + "T00:00:00Z");
+      const still = loss.rest >= 30;
+      el.hidden = false; el.className = "compadvice planned";
+      el.innerHTML = "<b>Inhaaldag ingepland</b><p>" + esc(dshort(t)) + ": zone 2, " + fmtH(S.compMinutes(loss.rest || 60)) + ". " +
+        (still ? "Dat vangt op wat je mist door " + esc(compWhy(loss.indoor)) + "." : "Je mist deze week niets meer door binnenritten; de inhaaldag is niet meer nodig.") + "</p>" +
+        "<div class='actions'><button class='btn' type='button' data-cact='remove' data-week='" + wk.n + "'>Inhaaldag weghalen</button></div>";
+      return;
+    }
+    if (loss.lost < 30 || wk.rec || wk.n >= 29 || loss.rest < 30) {
+      if (loss.lost >= 30 && loss.rest < 30 && !wk.rec && wk.n < 29) {
+        el.hidden = false; el.className = "compadvice ok";
+        el.innerHTML = "<b>Binnenrit, maar je bent gedekt</b><p>Je mist " + fmtH(loss.lost) + " door " + esc(compWhy(loss.indoor)) + ". Je extra " + esc(DAYLONG[loss.extra.day]) + " vangt dat al op. Geen inhaaldag nodig.</p>";
+      } else if (loss.lost >= 30 && (wk.rec || wk.n >= 29)) {
+        el.hidden = false; el.className = "compadvice ok";
+        el.innerHTML = "<b>Binnenrit in een " + (wk.rec ? "herstelweek" : "taperweek") + "</b><p>Je mist " + fmtH(loss.lost) + ", maar deze week is minder juist de bedoeling. Niet inhalen.</p>";
+      } else el.hidden = true;
+      return;
+    }
+    const taken = {};
+    loss.list.forEach(function (e) { taken[iso(e.date)] = true; });
+    const days = S.compDays(wk, taken, today, wx);
+    const min = S.compMinutes(loss.rest);
+    el.hidden = false; el.className = "compadvice";
+    if (!days.length) {
+      el.innerHTML = "<b>Advies: deze week niet inhalen</b><p>Je mist " + fmtH(loss.rest) + " door " + esc(compWhy(loss.indoor)) + ", maar er is geen geschikte vrije dag meer. Laat het gaan: niet dubbel trainen en woensdag niet zwaarder maken.</p>";
+      return;
+    }
+    const best = days[0];
+    const opts = days.map(function (d, i) {
+      const wtxt = d.v ? (d.v.level === "slecht" ? " · binnenweer" : d.v.level === "matig" ? " · wisselvallig" : " · buitenweer") : "";
+      return "<option value='" + d.iso + "'" + (i === 0 ? " selected" : "") + ">" + dshort(d.date) + (i === 0 ? " (advies)" : "") + wtxt + "</option>";
+    }).join("");
+    const li = S.daylight(best.date);
+    el.innerHTML = "<b>Advies: pak een extra dag</b>" +
+      "<p>Door " + esc(compWhy(loss.indoor)) + " mis je deze week " + fmtH(loss.rest) + (loss.covered ? " (je extra dag vangt al " + fmtH(loss.covered) + " op)" : "") + ". Haal dat in met tijd, niet met intensiteit: woensdag en vrijdag blijven zoals ze zijn.</p>" +
+      "<div class='comptraining'><span class='chip kind' style='background:var(--k-duur)'>Duur</span><b>Zone 2 · " + fmtH(min) + "</b><span class='sub'>" + watts(65) + "–" + watts(72) + " W, hartslag onder 145, 85 tot 90 rpm. Buiten als het kan; binnen wordt hij maximaal " + fmtH(state.season.indoorMax) + ".</span></div>" +
+      "<p class='sub'>Beste dag: " + esc(dshort(best.date)) + ", " + esc(best.why) + (best.v ? "; " + esc(S.weatherLine(wx[best.iso])) : "") + ". Goed rijlicht " + li.fromTxt + " tot " + li.toTxt + ".</p>" +
+      "<div class='fields'><label class='f' for='compDay'>Dag<select id='compDay'>" + opts + "</select></label>" +
+      "<button class='btn primary' type='button' data-cact='plan' data-week='" + wk.n + "'>Inplannen</button></div>";
+  }
+  $("wkComp").addEventListener("click", function (ev) {
+    const b = ev.target.closest("[data-cact]");
+    if (!b) return;
+    const n = +b.dataset.week;
+    if (b.dataset.cact === "plan") {
+      const d = $("compDay").value;
+      if (!d) return;
+      state.comp[n] = d;
+      save(); rematch(); renderAll(); icuResync("w" + n + "c");
+      toast("Inhaaldag ingepland op " + dshort(Date.parse(d + "T00:00:00Z")) + ".");
+    } else if (b.dataset.cact === "remove") {
+      delete state.comp[n];
+      delete state.ov["w" + n + "c"]; delete state.done["w" + n + "c"];
+      save(); rematch(); renderAll(); icuResync("w" + n + "c");
+      toast("Inhaaldag weggehaald.");
+    }
+  });
+
   function sessionCard(e, wk) {
     const w = e.w, k = KIND[w.kind];
     const el = document.createElement("article");
@@ -325,6 +415,7 @@
     let chips = "<span class='chip kind'>" + k[0] + "</span><span class='chip num'>" + fmtH(minutes(w)) + "</span>";
     if (e.skip) chips += "<span class='chip warn'>Overgeslagen</span>";
     if (e.extra) chips += "<span class='chip extra'>Extra dag</span>";
+    if (e.comp) chips += "<span class='chip extra'>Inhaaldag</span>";
     if (w.indoor) chips += "<span class='chip warn'>Binnenversie, buiten " + fmtH(w.indoor.from) + "</span>";
     else if (w.adapted) chips += "<span class='chip warn'>Ingekort, was " + fmtH(w.adapted.from) + "</span>";
     if (e.moved) chips += "<span class='chip warn'>Verplaatst van " + DAYN[e.day][0].toLowerCase() + "</span>";
@@ -468,12 +559,12 @@
         const wk = WEEKS[n];
         const list = weekEff(wk);
         const cell = function (d) {
-          const e = list.find(function (x) { return x.day === d && !x.extra; });
+          const e = list.find(function (x) { return x.day === d && !x.extra && !x.comp; });
           if (!e) return "<td></td>";
           const tag = e.skip ? " <span class='sub'>(overgeslagen)</span>" : (isDone(e) ? " <span class='ok'>✓</span>" : "");
           return "<td><div class='cell' style='--kc:" + cssVar(KIND[e.w.kind][1]) + "'><span class='dot'></span><span>" + esc(e.title) + tag + "</span></div></td>";
         };
-        const mid = list.some(function (x) { return x.day === "thu" && !x.extra; }) ? cell("thu") : cell("fri");
+        const mid = list.some(function (x) { return x.day === "thu" && !x.extra && !x.comp; }) ? cell("thu") : cell("fri");
         const xe = list.find(function (x) { return x.extra; });
         const xcell = state.extra.on ? (xe ? "<td><div class='cell' style='--kc:" + cssVar(KIND[xe.w.kind][1]) + "'><span class='dot'></span><span>" + esc(xe.title.replace(/ · extra$/, "")) + (xe.skip ? " <span class='sub'>(overgeslagen)</span>" : (isDone(xe) ? " <span class='ok'>✓</span>" : "")) + "</span></div></td>" : "<td class='sub'>–</td>") : "";
         const active = list.filter(function (e) { return !e.skip; });
