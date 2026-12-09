@@ -300,3 +300,6 @@ nav.tabs::-webkit-scrollbar { display: none }
 .dietday .dg b { font-size: 17px }
 .dietday .dw p { margin: 0 0 4px }
 @media (max-width: 760px) { .dietday { grid-template-columns: 1fr 1fr } .dietday .dw { grid-column: 1 / -1 } }
+
+.compadvice .move { display: grid; gap: 8px }
+.compadvice .alt { display: grid; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 2px }

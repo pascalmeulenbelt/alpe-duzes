@@ -415,7 +415,53 @@
   }
 
   // Advies bovenaan de week: training naar binnen, dus een inhaaldag voorstellen
+  // Gaat een training door slecht weer naar binnen, kijk dan of een andere vrije dag in dezelfde week wél goed weer heeft.
+  function moveOptions(e, wk, list) {
+    const pl = e.place;
+    if (!pl || !pl.auto || !pl.f || !pl.v || pl.v.level !== "slecht" || e.date < todayUTC()) return [];
+    const taken = {};
+    list.forEach(function (x) { if (x.id !== e.id && !x.skip) taken[iso(x.date)] = true; });
+    const planned = minutes(e.ov.min ? L.adapt(e.base.w, e.ov.min, e.day) : e.base.w);
+    const keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], pref = { sat: 3, sun: 3, thu: 2, mon: 1, tue: 0.3, wed: 0, fri: 0 };
+    const out = [];
+    for (let d = 0; d < 7; d++) {
+      const t = wk.mon + d * DAY, k = keys[d], ds = iso(t);
+      if (t < todayUTC() || t === e.date || taken[ds]) continue;
+      if (planned > 120 && k === "tue") continue; // geen lange rit op de dag voor de harde woensdag
+      const v = S.weatherVerdict(wx[ds] || null);
+      if (!v || v.level === "slecht") continue;
+      const li = S.daylight(t);
+      if (li.usable < planned * 0.8) continue;
+      const near = Math.abs(t - e.date) === DAY ? 0.5 : 0;
+      out.push({ date: t, iso: ds, day: k, v: v, li: li, planned: planned, score: pref[k] + near + (v.level === "goed" ? 1 : 0.4) });
+    }
+    return out.sort(function (a, b) { return b.score - a.score; });
+  }
+  function moveAdviceHtml(wk) {
+    const list = weekEff(wk);
+    let html = "";
+    list.forEach(function (e) {
+      if (e.skip || e.comp) return;
+      const opts = moveOptions(e, wk, list);
+      if (!opts.length) return;
+      const o = opts[0], f = wx[o.iso];
+      html += "<div class='move'><b>Advies: verplaats je " + esc(DAYLONG[e.day]) + " naar " + esc(DAYLONG[o.day]) + "</b>" +
+        "<p>" + esc(dshort(e.date)) + ": " + esc(e.place.v.why) + ". " + esc(dshort(o.date)) + ": " + (o.v.level === "goed" ? "goed fietsweer" : "redelijk fietsweer") + " (" + esc(S.weatherLine(f)) + "). " +
+        "Dan rijd je de training buiten zoals gepland (" + fmtH(Math.min(o.planned, Math.floor(o.li.usable / 15) * 15)) + ") in plaats van " + fmtH(minutes(e.w)) + " op Zwift. Goed rijlicht " + o.li.fromTxt + " tot " + o.li.toTxt + ", vertrek uiterlijk " + o.li.latestStart(Math.min(o.planned, o.li.usable)) + "." +
+        (o.v.level === "matig" && o.v.why ? " Let op: " + esc(o.v.why) + "." : "") + "</p>" +
+        "<div class='actions'><button class='btn primary' type='button' data-cact='move' data-sid='" + e.id + "' data-date='" + o.iso + "'>Verplaats naar " + esc(dshort(o.date)) + "</button></div></div>";
+    });
+    return html;
+  }
   function renderCompAdvice(wk) {
+    renderCompInner(wk);
+    const el = $("wkComp");
+    const mv = (wk.mon + 7 * DAY > todayUTC()) ? moveAdviceHtml(wk) : "";
+    if (!mv) return;
+    el.innerHTML = mv + (el.hidden ? "" : "<div class='alt'><span class='sub'>Liever niet schuiven? Dan dit:</span>" + el.innerHTML + "</div>");
+    el.hidden = false; el.className = "compadvice";
+  }
+  function renderCompInner(wk) {
     const el = $("wkComp");
     const planned = state.comp[wk.n];
     const loss = weekLoss(wk);
@@ -485,6 +531,14 @@
     const b = ev.target.closest("[data-cact]");
     if (!b) return;
     const n = +b.dataset.week;
+    if (b.dataset.cact === "move") {
+      const sid = b.dataset.sid, o = Object.assign({}, state.ov[sid] || {});
+      o.date = b.dataset.date;
+      state.ov[sid] = o;
+      save(); rematch(); renderAll(); icuResync(sid);
+      toast("Verplaatst naar " + dshort(Date.parse(b.dataset.date + "T00:00:00Z")) + ". Terugzetten kan via Lukt niet?");
+      return;
+    }
     if (b.dataset.cact === "plan") {
       const d = $("compDay").value;
       if (!d) return;
