@@ -7,7 +7,6 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - 30 weken plan met wattages op basis van je FTP (bovenin aan te passen).
 - **Lukt niet?** per training: minder tijd, andere dag in dezelfde week, of overslaan. Bij minder tijd past de app de training aan: werkblokken gaan voor, zone 2 wordt korter. Is de tijd te kort voor de opbouw, dan wordt het een rit op hoge zone 2.
 - **Strava-koppeling**: een rit wordt automatisch gekoppeld aan de training van dezelfde datum (de geplande dag, of de dag waarnaar je de training verplaatst hebt).
-- **Naar Zwift**: elke training is te downloaden als Zwift-trainingsbestand (.zwo), zoals hij op dat moment staat (ook ingekort). Zet het in `Documenten/Zwift/Workouts/<je Zwift-id>/` en hij staat in Zwift onder *Custom Workouts*. Zwift heeft geen openbare API, dus rechtstreeks in je profiel zetten kan niet.
 - **intervals.icu → Zwift**: met de knop **Week naar intervals.icu** zet de app de trainingen van die week (vanaf vandaag) in je intervals.icu-kalender. intervals.icu zet ze via de officiële Zwift-koppeling in Zwift onder *Workouts → Custom → Intervals.icu*. Pas je een verstuurde training aan of sla je hem over, dan werkt de app intervals.icu meteen bij. Polarized.cc heeft geen openbare API, daarom loopt dit via intervals.icu.
 - **Historie**: de app haalt de ritten van de 12 maanden vóór het plan op en toont per week je gereden uren, naast de weken van het plan.
 - Voortgang wordt per Strava-account opgeslagen, dus telefoon en laptop tonen hetzelfde.
@@ -19,6 +18,37 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - Buiten maar langer dan het daglicht? Dan wordt de rit ingekort tot het licht, met een uiterlijke vertrektijd.
 - Verder dan 16 dagen vooruit plant de app winterzondagen (december tot en met februari) als binnenrit; zodra er een verwachting is, beslist het weer.
 - Per training kies je altijd zelf met **Toch buiten** of **Toch binnen**.
+
+### Inhaaldag na een binnenrit
+
+- Is het op de dag van je training slecht weer en op een andere vrije dag in dezelfde week wel goed (bijvoorbeeld zondag regen, zaterdag droog), dan adviseert de app eerst om de training te verplaatsen, met een knop. Een lange rit gaat nooit naar de dinsdag (dag voor de harde woensdag). Pas als schuiven niet kan, volgt het inhaaldag-advies.
+- Gaat een training naar binnen en mis je daardoor die week meer dan een half uur, dan verschijnt bovenaan de week een advies: pak een extra dag.
+- De inhaaltraining is altijd zone 2, zo lang als wat je mist (afgerond op 15 minuten, 45 minuten tot 3 uur). Op Zwift nooit langer dan je binnenlimiet (standaard 1:30); de rest laat je gaan. Buiten mag hij langer, binnen het daglicht. Woensdag en vrijdag veranderen niet.
+- De app stelt de beste vrije dag voor: zaterdag, dan donderdag, dan maandag; dinsdag liever niet (dag voor de harde woensdag). Droog weer telt mee.
+- Je kiest de dag en klikt op Inplannen; de inhaaldag verschijnt als training in de week. Weghalen kan met één klik.
+- Geen advies in herstel- en taperweken, en niet als je extra dag het gemis al opvangt.
+
+### Voeding per training
+
+- Bij elke training staat een blok **Voeding**: koolhydraten per uur en in totaal, hoeveel je drinkt, en een voorbeeld in bidons, gels en repen. Lange ritten per uur, met een tip om onderweg bij te vullen.
+- Verbruik komt uit de geplande wattages en je FTP. Eten per uur volgt gangbare richtlijnen: onder een uur niets, 1 tot 2,5 uur rustig 30 tot 45 g, langer of harder 60 tot 90 g. Lange ritten volgen de darmtraining van het plan (45 g, oplopend naar 80 g per uur).
+- **Gewicht** (bovenin) bepaalt het drinken (zweetverlies), het eten vooraf (1 tot 3 g per kilo) en het herstel daarna (1 g koolhydraten en 0,3 g eiwit per kilo).
+- **Weer**: binnen telt als warm; buiten gebruikt de app de gevoelstemperatuur uit de verwachting, of het maandgemiddelde voor Twente als er nog geen verwachting is. Kou: eten aan de bovenkant; warmte: meer drinken en meer zout.
+
+### Eten deze week
+
+- Onder de trainingen staat **Eten deze week**: per dag hoeveel koolhydraten (gram per kilo en in gram voor jouw gewicht), afgestemd op de training van vandaag én morgen. Richtlijnen: rustdag 3 tot 4 g/kg, lichte dag 4 tot 5, 1 tot 1,5 uur 5 tot 7, lange training 6 tot 9, zeer lang 8 tot 10.
+- De dag voor een lange rit vul je aan (6 tot 7 g/kg), de dag voor de harde woensdag niet lijnen.
+- Zaterdag voor de generale repetitie (week 27): licht stapelen oefenen (7 tot 9 g/kg).
+- Alpe: 1 en 2 juni stapelen (8 tot 10 g/kg, makkelijk verteerbaar), 3 juni ontbijt 2 tot 3 g/kg drie uur voor de start, 4 juni herstel.
+- Eiwit 1,6 g per kilo per dag, verdeeld over vier momenten. Afvallen alleen op rustdagen en niet in de laatste weken.
+
+### FTP-test
+
+- Op de woensdag na elke herstelweek staat een 20-minutentest: week 5, 9, 13, 17, 21 en 25. Hij vervangt de harde training van die dag.
+- Op Zwift: Training, FTP-tests, de gewone FTP Test (lange versie, 20 minuten).
+- Bij de test vul je je gemiddelde vermogen over de 20 minuten in; de app neemt 95% daarvan als nieuwe FTP en alle wattages in het schema schuiven mee. Ongedaan maken kan.
+- Elke FTP-wijziging (test, handmatig of uit Strava) wordt bijgehouden.
 
 ### Extra trainingsdag
 

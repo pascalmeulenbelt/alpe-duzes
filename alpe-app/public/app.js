@@ -1,7 +1,7 @@
 /* Alpe d'HuZes trainingsplan: interface, opslag en Strava-koppeling. */
 (function () {
   "use strict";
-  const P = window.AlpePlan, L = window.AlpeLogic, S = window.AlpeSeason;
+  const P = window.AlpePlan, L = window.AlpeLogic, S = window.AlpeSeason, F = window.AlpeFuel, D = window.AlpeDiet;
   const { DAY, START, EVENT, MONTHS, DAYN, KIND, PHASES, FOCUS, WEEKS, ZWIFT_END } = P;
   const minutes = P.minutes, fmtH = P.fmtH;
   const WEEKDAYS = ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"];
@@ -15,6 +15,8 @@
     const o = Object.assign({ v: 1, ftp: 237, kg: 80, done: {}, ov: {}, links: {}, unlinks: {}, icu: {}, updatedAt: 0 }, s || {});
     o.season = Object.assign({ indoorMax: 90 }, o.season || {});
     o.extra = Object.assign({ on: false, fromWeek: 0, day: "sat", max: 90 }, o.extra || {});
+    o.comp = Object.assign({}, o.comp || {});
+    o.ftpLog = Array.isArray(o.ftpLog) ? o.ftpLog : [];   // [{ date, ftp, prev, src }]   // inhaaldag per week: { weeknummer: 'YYYY-MM-DD' }
     return o;
   }
   state = normalize(state);
@@ -83,12 +85,46 @@
     const place = placeOf(s, date, w);
     if (place.where === "binnen") w = S.indoorize(w, state.season.indoorMax, s.day);
     else if (place.where === "buiten" && place.light && date >= todayUTC()) w = S.fitDaylight(w, place.light.usable, s.day);
-    return { id: s.id, day: s.day, base: s, w: w, date: date, title: w === s.w ? s.title : w.title, skip: !!o.skip, ov: o, place: place, extra: !!s.extra, moved: !!o.date && o.date !== iso(s.date) };
+    return { id: s.id, day: s.day, base: s, w: w, date: date, title: w === s.w ? s.title : w.title, skip: !!o.skip, ov: o, place: place, extra: !!s.extra, comp: !!s.comp, moved: !!o.date && o.date !== iso(s.date) };
   }
-  // Alle trainingen van een week, inclusief de extra dag als die aan staat.
-  function weekSessions(wk) {
+  // Trainingen van een week zonder inhaaldag: het plan plus de extra dag als die aan staat.
+  function baseSessions(wk) {
     const x = S.extraSession(wk, state.extra);
     return x ? wk.sessions.concat([x]) : wk.sessions;
+  }
+  // Hoeveel mis je deze week doordat trainingen naar binnen gaan, en hoeveel vangt de extra dag al op?
+  function weekLoss(wk) {
+    const list = baseSessions(wk).map(eff).filter(function (e) { return !e.skip; });
+    const indoor = list.filter(function (e) { return e.w.indoor; });
+    const lost = indoor.reduce(function (a, e) { return a + (e.w.indoor.from - e.w.indoor.to); }, 0);
+    const ex = list.find(function (e) { return e.extra; });
+    const covered = ex ? Math.min(lost, minutes(ex.w)) : 0;
+    return { indoor: indoor, lost: lost, covered: covered, rest: Math.max(0, lost - covered), extra: ex, list: list };
+  }
+  function compWhy(indoor) {
+    return indoor.length === 1 ? "je " + DAYLONG[indoor[0].day] + " binnen (" + fmtH(indoor[0].w.indoor.from) + " buiten werd " + fmtH(indoor[0].w.indoor.to) + ")" : indoor.length + " binnenritten deze week";
+  }
+  const DAYLONG = { mon: "maandag", tue: "dinsdag", wed: "woensdag", thu: "donderdag", fri: "vrijdag", sat: "zaterdag", sun: "zondag" };
+  // Alle trainingen van een week, inclusief een ingeplande inhaaldag.
+  function weekSessions(wk) {
+    const base = baseSessions(wk), d = state.comp[wk.n];
+    if (!d) return base;
+    const t = Date.parse(d + "T00:00:00Z"), key = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(t).getUTCDay()];
+    const loss = weekLoss(wk), cp = compPlan(wk.n, t, loss.rest || 60);
+    const c = S.compSession(wk, t, key, cp.min, loss.rest || 60, loss.indoor.length ? compWhy(loss.indoor) : "een gemiste buitenrit", cp.where);
+    return base.concat([c]);
+  }
+  // Waar en hoe lang een inhaaldag wordt: binnen nooit langer dan je binnenlimiet, buiten binnen het daglicht.
+  function compPlan(n, t, rest) {
+    const o = state.ov["w" + n + "c"] || {}, d = iso(t), v = S.weatherVerdict(wx[d] || null);
+    let where;
+    if (o.where) where = o.where;
+    else if (v) where = v.level === "slecht" ? "binnen" : "buiten";
+    else where = S.isWinter(t) ? "binnen" : "buiten";
+    const full = S.compMinutes(rest);
+    // Binnen nooit langer dan je binnenlimiet (standaard 1:30); buiten zo lang als nodig, binnen het daglicht.
+    const cap = where === "binnen" ? state.season.indoorMax : Math.floor(S.daylight(t).usable / 15) * 15;
+    return { where: where, min: Math.max(45, Math.min(full, cap)), full: full, v: v };
   }
   function weekEff(wk) { return weekSessions(wk).map(eff).sort(function (a, b) { return a.date - b.date; }); }
   function isDone(e) { return !e.skip && (!!state.done[e.id] || !!(matches[e.id] && matches[e.id].act)); }
@@ -128,7 +164,7 @@
       lab.appendChild(s);
     });
     $("legend").innerHTML = "<span>Balkhoogte = geplande uren, kleur = hoeveel er gedaan is</span>" +
-      ["duur", "tempo", "sst", "drempel"].map(function (k) { return '<span><i style="background:' + cssVar(KIND[k][1]) + '"></i>' + KIND[k][0] + "</span>"; }).join("");
+      ["duur", "tempo", "sst", "drempel", "test"].map(function (k) { return '<span><i style="background:' + cssVar(KIND[k][1]) + '"></i>' + KIND[k][0] + "</span>"; }).join("");
   }
 
   // ---------- weekweergave ----------
@@ -149,6 +185,8 @@
     acts.forEach(function (a) { const t = Date.parse(a.date + "T00:00:00Z"); if (t >= wk.mon && t <= sun) { ridden += a.moving / 60; any = true; } });
     $("wkStrava").textContent = me && me.connected && lastSync ? (any ? fmtH(ridden) : "0:00") : "–";
     $("wkFocus").innerHTML = "<b>Focus van de week</b>" + esc(FOCUS[wk.n] || wk.phase.text);
+    renderCompAdvice(wk);
+    renderDiet(wk);
     $("prevWk").disabled = selWeek === 0; $("nextWk").disabled = selWeek === 30;
     const box = $("sessions"); box.innerHTML = "";
     list.forEach(function (e) { box.appendChild(sessionCard(e, wk)); });
@@ -270,6 +308,91 @@
     return "";
   }
 
+  // FTP-test: 20-minutengemiddelde invullen, FTP = 95% daarvan
+  function testBlock(e) {
+    const done = state.ftpLog.find(function (x) { return x.sid === e.id; });
+    if (done) {
+      const d = done.ftp - done.prev, pct = Math.round(d / done.prev * 1000) / 10;
+      return "<div class='ftptest done'><div class='row'><b>Getest: FTP " + done.prev + " → " + done.ftp + " W</b><span class='sub'>" + (d >= 0 ? "+" : "−") + Math.abs(d) + " W (" + (d >= 0 ? "+" : "−") + String(Math.abs(pct)).replace(".", ",") + "%) · " + (done.avg ? "20 min gemiddeld " + done.avg + " W" : esc(done.src)) + "</span></div>" +
+        "<div class='row sub'>Alle wattages in het schema rekenen nu met " + done.ftp + " W.</div>" +
+        "<div class='row'><button class='linkbtn' type='button' data-act='ftpundo' data-sid='" + e.id + "'>Ongedaan maken</button></div></div>";
+    }
+    return "<div class='ftptest'><div class='row'><b>Uitslag invullen</b><span class='sub'>Huidige FTP " + state.ftp + " W</span></div>" +
+      "<div class='fields'><label class='f' for='ftpavg-" + e.id + "'>Gemiddeld vermogen over 20 minuten<input id='ftpavg-" + e.id + "' type='number' inputmode='numeric' min='100' max='500' placeholder='bijv. " + Math.round(state.ftp / 0.95) + "' data-sid='" + e.id + "'></label>" +
+      "<span class='sub' id='ftpprev-" + e.id + "'></span>" +
+      "<button class='btn primary' type='button' data-act='ftpset' data-sid='" + e.id + "'>FTP overnemen</button></div>" +
+      "<div class='row sub'>Rijd je de FTP Test in Zwift, dan stelt Zwift zelf een nieuwe FTP voor; dat is dezelfde berekening. Vul dan je 20-minutengemiddelde hier in.</div></div>";
+  }
+  function setFtp(nv, src, sid, avg) {
+    const prev = state.ftp;
+    state.ftpLog = state.ftpLog.filter(function (x) { return !sid || x.sid !== sid; });
+    state.ftpLog.push({ date: iso(todayUTC()), ftp: nv, prev: prev, src: src, sid: sid || null, avg: avg || null });
+    state.ftp = nv; syncInputs(); save(); rematch(); renderAll();
+    toast("FTP " + prev + " → " + nv + " W. Alle wattages in het schema zijn bijgewerkt.");
+  }
+
+  // Eten per dag: koolhydraten afgestemd op vandaag en morgen, stapelen voor de Alpe
+  function dayLoads(fromWeek, toWeek) {
+    const map = {};
+    for (let n = Math.max(0, fromWeek); n <= Math.min(30, toWeek); n++) {
+      weekEff(WEEKS[n]).forEach(function (e) {
+        if (e.skip) return;
+        const d = iso(e.date), o = map[d] || (map[d] = { min: 0, hard: 0, titles: [], event: false });
+        o.min += e.w.kind === "event" ? 600 : minutes(e.w);
+        e.w.steps.forEach(function (s) { const p = s[1] == null ? 105 : (s[1] + s[2]) / 2; if (p >= 85) o.hard += s[0]; });
+        o.titles.push(e.title);
+        if (e.w.kind === "event") o.event = true;
+      });
+    }
+    return map;
+  }
+  function renderDiet(wk) {
+    const el = $("wkDiet");
+    const loads = dayLoads(wk.n, wk.n + 1);
+    const evIso = iso(EVENT), ev1 = iso(EVENT - DAY), ev2 = iso(EVENT - 2 * DAY);
+    const reh = WEEKS[27] ? iso(WEEKS[27].mon + 5 * DAY) : "";
+    const today = iso(todayUTC());
+    let rows = "";
+    for (let i = 0; i < 7; i++) {
+      const t = wk.mon + i * DAY, d = iso(t), dn = iso(t + DAY);
+      const r = D.day({ kg: state.kg, today: loads[d] || { min: 0, hard: 0, event: d === evIso }, tomorrow: loads[dn] || { min: 0, hard: 0 },
+        loading: d === ev1 ? 1 : d === ev2 ? 2 : 0, rehearsalEve: d === reh, afterEvent: d === iso(EVENT + DAY), taper: wk.n >= 28 });
+      const tr = loads[d] ? loads[d].titles.join(" + ") : "Geen training";
+      rows += "<div class='dietday" + (d === today ? " today" : "") + (r.tag === "stapelen" || r.tag === "Alpe-dag" || r.tag === "licht stapelen" ? " load" : "") + "'>" +
+        "<div class='dd'><b>" + dshort(t) + "</b><span class='sub'>" + esc(tr) + "</span></div>" +
+        "<div class='dg'><b class='num'>" + r.gLo + "–" + r.gHi + " g</b><span class='sub'>" + r.lo + "–" + r.hi + " g per kilo · " + esc(r.tag) + "</span></div>" +
+        "<div class='dw'>" + r.why.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") + "</div></div>";
+    }
+    const any = D.day({ kg: state.kg, today: { min: 0, hard: 0 } });
+    el.innerHTML = "<details" + (lsGet("alpe-diet-open") === "1" ? " open" : "") + "><summary><h2>Eten deze week</h2><span class='sub'>Koolhydraten per dag, afgestemd op je training van vandaag en morgen</span></summary>" +
+      "<p class='sub'>Voor " + Math.round(state.kg) + " kg. Wat je op de fiets eet, telt mee. Eiwit elke dag ongeveer " + any.protein + " g (1,6 g per kilo), verdeeld over 4 momenten van 25 tot 35 g. " + esc(D.PER100) + "</p>" +
+      "<div class='dietlist'>" + rows + "</div></details>";
+    el.querySelector("details").addEventListener("toggle", function (ev) { lsSet("alpe-diet-open", ev.target.open ? "1" : "0"); });
+  }
+
+  // Voeding voor deze training: verbruik, koolhydraten per uur, drinken en een voorbeeld
+  function fuelBlock(e) {
+    if (e.skip) return "";
+    const m = /^w(\d+)/.exec(e.id), week = m ? +m[1] : 0;
+    const pl = e.place || {};
+    // Temperatuur: de verwachting als die er is, anders het gemiddelde van de maand (Alpe-dag: juni in de Alpen).
+    const isEvent = e.w.kind === "event";
+    const tSrc = pl.f ? "verwachting" : "gemiddeld voor de maand";
+    const tmax = isEvent ? 24 : pl.f ? pl.f.tmax : S.normalTmax(e.date);
+    const r = F.plan(e.w, { ftp: state.ftp, kg: state.kg, week: week, where: pl.where, tmax: tmax, tfeel: pl.f ? pl.f.tfeel : null });
+    const liters = String(Math.round(r.ml / 100) / 10).replace(".", ",");
+    const head = r.optional ? "Eten mag, hoeft niet (tot 30 g)" : r.gPerH > 0 ? r.gPerH + " g koolhydraten per uur" + (r.event ? "" : " · " + r.total + " g totaal") : "Geen eten nodig";
+    const drink = r.event ? Math.round(r.mlLo / 100) / 10 + " tot " + Math.round(r.mlHi / 100) / 10 + " l per uur" : liters + " l drinken";
+    return "<details class='fuel'><summary><span class='fl'>Voeding</span><b>" + esc(head) + "</b><span class='sub'>" + esc(drink.replace(".", ",")) + "</span></summary>" +
+      "<div class='fuelbody'>" +
+      (r.event ? "" : "<div class='row sub'>Verbruik ongeveer " + r.kcal + " kcal, waarvan zo'n " + r.carbsBurn + " g koolhydraten (berekend uit de geplande wattages; je gewicht verandert dat niet, de wattages liggen vast).</div>") +
+      "<div class='row sub'>Drinken (" + Math.round(r.kg) + " kg, " + (pl.where === "buiten" || isEvent ? r.temp + "° " + (isEvent ? "in juni in de Alpen" : tSrc) : "binnen") + "): ongeveer " + String(r.mlH / 1000).replace(".", ",") + " l per uur.</div>" +
+      "<div class='row'>Waarom: " + esc(r.why) + ".</div>" +
+      "<div class='row'><b>Bijvoorbeeld:</b> " + esc(r.items.join(" + ")) + ".</div>" +
+      (r.tips.length ? "<ul>" + r.tips.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "") +
+      "</div></details>";
+  }
+
   // Daglicht, weer en de keuze buiten of binnen
   function placeBlock(e) {
     const pl = e.place;
@@ -315,6 +438,145 @@
       "<button class='btn' type='button' data-act='ovclose' data-sid='" + e.id + "'>Annuleren</button></div></div>";
   }
 
+  // Advies bovenaan de week: training naar binnen, dus een inhaaldag voorstellen
+  // Gaat een training door slecht weer naar binnen, kijk dan of een andere vrije dag in dezelfde week wél goed weer heeft.
+  function moveOptions(e, wk, list) {
+    const pl = e.place;
+    if (!pl || !pl.auto || !pl.f || !pl.v || pl.v.level !== "slecht" || e.date < todayUTC()) return [];
+    const taken = {};
+    list.forEach(function (x) { if (x.id !== e.id && !x.skip) taken[iso(x.date)] = true; });
+    const planned = minutes(e.ov.min ? L.adapt(e.base.w, e.ov.min, e.day) : e.base.w);
+    const keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], pref = { sat: 3, sun: 3, thu: 2, mon: 1, tue: 0.3, wed: 0, fri: 0 };
+    const out = [];
+    for (let d = 0; d < 7; d++) {
+      const t = wk.mon + d * DAY, k = keys[d], ds = iso(t);
+      if (t < todayUTC() || t === e.date || taken[ds]) continue;
+      if (planned > 120 && k === "tue") continue; // geen lange rit op de dag voor de harde woensdag
+      const v = S.weatherVerdict(wx[ds] || null);
+      if (!v || v.level === "slecht") continue;
+      const li = S.daylight(t);
+      if (li.usable < planned * 0.8) continue;
+      const near = Math.abs(t - e.date) === DAY ? 0.5 : 0;
+      out.push({ date: t, iso: ds, day: k, v: v, li: li, planned: planned, score: pref[k] + near + (v.level === "goed" ? 1 : 0.4) });
+    }
+    return out.sort(function (a, b) { return b.score - a.score; });
+  }
+  function moveAdviceHtml(wk) {
+    const list = weekEff(wk);
+    let html = "";
+    list.forEach(function (e) {
+      if (e.skip || e.comp) return;
+      const opts = moveOptions(e, wk, list);
+      if (!opts.length) return;
+      const o = opts[0], f = wx[o.iso];
+      html += "<div class='move'><b>Advies: verplaats je " + esc(DAYLONG[e.day]) + " naar " + esc(DAYLONG[o.day]) + "</b>" +
+        "<p>" + esc(dshort(e.date)) + ": " + esc(e.place.v.why) + ". " + esc(dshort(o.date)) + ": " + (o.v.level === "goed" ? "goed fietsweer" : "redelijk fietsweer") + " (" + esc(S.weatherLine(f)) + "). " +
+        "Dan rijd je de training buiten zoals gepland (" + fmtH(Math.min(o.planned, Math.floor(o.li.usable / 15) * 15)) + ") in plaats van " + fmtH(minutes(e.w)) + " op Zwift. Goed rijlicht " + o.li.fromTxt + " tot " + o.li.toTxt + ", vertrek uiterlijk " + o.li.latestStart(Math.min(o.planned, o.li.usable)) + "." +
+        (o.v.level === "matig" && o.v.why ? " Let op: " + esc(o.v.why) + "." : "") + "</p>" +
+        "<div class='actions'><button class='btn primary' type='button' data-cact='move' data-sid='" + e.id + "' data-date='" + o.iso + "'>Verplaats naar " + esc(dshort(o.date)) + "</button></div></div>";
+    });
+    return html;
+  }
+  function renderCompAdvice(wk) {
+    renderCompInner(wk);
+    const el = $("wkComp");
+    const mv = (wk.mon + 7 * DAY > todayUTC()) ? moveAdviceHtml(wk) : "";
+    if (!mv) return;
+    el.innerHTML = mv + (el.hidden ? "" : "<div class='alt'><span class='sub'>Liever niet schuiven? Dan dit:</span>" + el.innerHTML + "</div>");
+    el.hidden = false; el.className = "compadvice";
+  }
+  function renderCompInner(wk) {
+    const el = $("wkComp");
+    const planned = state.comp[wk.n];
+    const loss = weekLoss(wk);
+    const today = todayUTC(), weekEnd = wk.mon + 7 * DAY;
+    if (weekEnd <= today && !planned) { el.hidden = true; return; }
+    if (planned) {
+      const t = Date.parse(planned + "T00:00:00Z");
+      const still = loss.rest >= 30;
+      el.hidden = false; el.className = "compadvice planned";
+      const cpp = compPlan(wk.n, t, loss.rest || 60);
+      el.innerHTML = "<b>Inhaaldag ingepland</b><p>" + esc(dshort(t)) + ": zone 2, " + fmtH(cpp.min) + (cpp.where === "binnen" ? " op Zwift" : " buiten") + ". " +
+        (still ? "Dat vangt op wat je mist door " + esc(compWhy(loss.indoor)) + "." : "Je mist deze week niets meer door binnenritten; de inhaaldag is niet meer nodig.") + "</p>" +
+        "<div class='actions'><button class='btn' type='button' data-cact='remove' data-week='" + wk.n + "'>Inhaaldag weghalen</button></div>";
+      return;
+    }
+    if (loss.lost < 30 || wk.rec || wk.n >= 29 || loss.rest < 30) {
+      if (loss.lost >= 30 && loss.rest < 30 && !wk.rec && wk.n < 29) {
+        el.hidden = false; el.className = "compadvice ok";
+        el.innerHTML = "<b>Binnenrit, maar je bent gedekt</b><p>Je mist " + fmtH(loss.lost) + " door " + esc(compWhy(loss.indoor)) + ". Je extra " + esc(DAYLONG[loss.extra.day]) + " vangt dat al op. Geen inhaaldag nodig.</p>";
+      } else if (loss.lost >= 30 && (wk.rec || wk.n >= 29)) {
+        el.hidden = false; el.className = "compadvice ok";
+        el.innerHTML = "<b>Binnenrit in een " + (wk.rec ? "herstelweek" : "taperweek") + "</b><p>Je mist " + fmtH(loss.lost) + ", maar deze week is minder juist de bedoeling. Niet inhalen.</p>";
+      } else el.hidden = true;
+      return;
+    }
+    const taken = {};
+    loss.list.forEach(function (e) { taken[iso(e.date)] = true; });
+    const days = S.compDays(wk, taken, today, wx);
+    el.hidden = false; el.className = "compadvice";
+    if (!days.length) {
+      el.innerHTML = "<b>Advies: deze week niet inhalen</b><p>Je mist " + fmtH(loss.rest) + " door " + esc(compWhy(loss.indoor)) + ", maar er is geen geschikte vrije dag meer. Laat het gaan: niet dubbel trainen en woensdag niet zwaarder maken.</p>";
+      return;
+    }
+    // Buitendagen met goed weer eerst: daar kun je het hele gemis inhalen, op Zwift hooguit je binnenlimiet.
+    days.forEach(function (d) { d.cp = compPlan(wk.n, d.date, loss.rest); d.score += d.cp.where === "buiten" ? 0.8 : 0; });
+    days.sort(function (a, b) { return b.score - a.score; });
+    const opts = days.map(function (d, i) {
+      return "<option value='" + d.iso + "'" + (i === 0 ? " selected" : "") + ">" + dshort(d.date) + " · " + (d.cp.where === "binnen" ? "Zwift " : "buiten ") + fmtH(d.cp.min) + (i === 0 ? " (advies)" : "") + "</option>";
+    }).join("");
+    compDaysCache = { n: wk.n, rest: loss.rest, days: days };
+    el.innerHTML = "<b>Advies: pak een extra dag</b>" +
+      "<p>Door " + esc(compWhy(loss.indoor)) + " mis je deze week " + fmtH(loss.rest) + (loss.covered ? " (je extra dag vangt al " + fmtH(loss.covered) + " op)" : "") + ". Haal dat in met tijd, niet met intensiteit: woensdag en vrijdag blijven zoals ze zijn.</p>" +
+      "<div id='compBox'></div>" +
+      "<div class='fields'><label class='f' for='compDay'>Dag<select id='compDay'>" + opts + "</select></label>" +
+      "<button class='btn primary' type='button' data-cact='plan' data-week='" + wk.n + "'>Inplannen</button></div>";
+    renderCompBox(days[0]);
+  }
+  let compDaysCache = null;
+  // Training en dag-uitleg voor de gekozen dag
+  function renderCompBox(d) {
+    const box = $("compBox");
+    if (!box || !d) return;
+    const cp = d.cp, rest = compDaysCache ? compDaysCache.rest : 0, li = S.daylight(d.date);
+    const left = rest - cp.min;
+    box.innerHTML = "<div class='comptraining'><span class='chip kind' style='background:var(--k-duur)'>Duur</span><b>Zone 2 · " + fmtH(cp.min) + (cp.where === "binnen" ? " op Zwift" : " buiten") + "</b>" +
+      "<span class='sub'>" + watts(65) + "–" + watts(72) + " W, hartslag onder 145, 85 tot 90 rpm." +
+      (cp.where === "binnen" ? " Op Zwift nooit langer dan " + fmtH(state.season.indoorMax) + (left >= 15 ? ": de overige " + fmtH(left) + " laat je gaan, niet dubbel trainen." : ".") :
+        " Buiten mag hij langer dan op Zwift" + (left >= 15 ? "; ingekort tot het daglicht." : ". Wordt het toch binnen, dan maakt de app er " + fmtH(Math.min(cp.min, state.season.indoorMax)) + " op Zwift van.")) + "</span></div>" +
+      "<p class='sub'>" + esc(dshort(d.date)) + ": " + esc(d.why) + (d.v ? ". Weer: " + esc(S.weatherLine(wx[d.iso])) : (cp.where === "binnen" ? ". Nog geen weersverwachting; in de winter rekent de app op Zwift" : "")) +
+      (cp.where === "buiten" ? ". Goed rijlicht " + li.fromTxt + " tot " + li.toTxt + ", vertrek uiterlijk " + li.latestStart(cp.min) : "") + ".</p>";
+  }
+  $("wkComp").addEventListener("change", function (ev) {
+    if (ev.target.id !== "compDay" || !compDaysCache) return;
+    renderCompBox(compDaysCache.days.find(function (d) { return d.iso === ev.target.value; }));
+  });
+  $("wkComp").addEventListener("click", function (ev) {
+    const b = ev.target.closest("[data-cact]");
+    if (!b) return;
+    const n = +b.dataset.week;
+    if (b.dataset.cact === "move") {
+      const sid = b.dataset.sid, o = Object.assign({}, state.ov[sid] || {});
+      o.date = b.dataset.date;
+      state.ov[sid] = o;
+      save(); rematch(); renderAll(); icuResync(sid);
+      toast("Verplaatst naar " + dshort(Date.parse(b.dataset.date + "T00:00:00Z")) + ". Terugzetten kan via Lukt niet?");
+      return;
+    }
+    if (b.dataset.cact === "plan") {
+      const d = $("compDay").value;
+      if (!d) return;
+      state.comp[n] = d;
+      save(); rematch(); renderAll(); icuResync("w" + n + "c");
+      toast("Inhaaldag ingepland op " + dshort(Date.parse(d + "T00:00:00Z")) + ".");
+    } else if (b.dataset.cact === "remove") {
+      delete state.comp[n];
+      delete state.ov["w" + n + "c"]; delete state.done["w" + n + "c"];
+      save(); rematch(); renderAll(); icuResync("w" + n + "c");
+      toast("Inhaaldag weggehaald.");
+    }
+  });
+
   function sessionCard(e, wk) {
     const w = e.w, k = KIND[w.kind];
     const el = document.createElement("article");
@@ -325,6 +587,7 @@
     let chips = "<span class='chip kind'>" + k[0] + "</span><span class='chip num'>" + fmtH(minutes(w)) + "</span>";
     if (e.skip) chips += "<span class='chip warn'>Overgeslagen</span>";
     if (e.extra) chips += "<span class='chip extra'>Extra dag</span>";
+    if (e.comp) chips += "<span class='chip extra'>Inhaaldag</span>";
     if (w.indoor) chips += "<span class='chip warn'>Binnenversie, buiten " + fmtH(w.indoor.from) + "</span>";
     else if (w.adapted) chips += "<span class='chip warn'>Ingekort, was " + fmtH(w.adapted.from) + "</span>";
     if (e.moved) chips += "<span class='chip warn'>Verplaatst van " + DAYN[e.day][0].toLowerCase() + "</span>";
@@ -336,12 +599,13 @@
       "<div class='s-title'><h3>" + esc(e.title) + "</h3><div class='chips'>" + chips + "</div></div></div>" +
       "<table class='steps'><tbody>" + stepRows(w) + "</tbody></table>" +
       "<div class='note'>" + esc(w.note) + "</div>" +
+      (w.kind === "test" && !e.skip ? testBlock(e) : "") +
+      fuelBlock(e) +
       placeBlock(e) +
       matchBlock(e) +
       (openPanel === e.id ? ovPanel(e, wk) : "") +
       "<div class='s-foot'>" + (e.skip ? "" : (matches[e.id] && matches[e.id].act && !state.done[e.id]) ? "<span class='check' style='color:var(--ok)'>✓ Gedaan via Strava</span>" : "<label class='check' for='c-" + e.id + "'><input type='checkbox' id='c-" + e.id + "'" + (state.done[e.id] ? " checked" : "") + "> Gedaan</label>") +
-      (w.kind === "event" || e.skip ? "" : "<button class='btn' type='button' data-act='zwo' data-sid='" + e.id + "' style='margin-left:auto' title='Download als Zwift-training (.zwo)'>Naar Zwift</button>") +
-      (w.kind === "event" ? "" : "<button class='btn' type='button' data-act='ovopen' data-sid='" + e.id + "'" + (e.skip ? " style='margin-left:auto'" : "") + ">" + (openPanel === e.id ? "Sluiten" : "Lukt niet?") + "</button>") + "</div>";
+      (w.kind === "event" ? "" : "<button class='btn' type='button' data-act='ovopen' data-sid='" + e.id + "' style='margin-left:auto'>" + (openPanel === e.id ? "Sluiten" : "Lukt niet?") + "</button>") + "</div>";
     const cb = el.querySelector("#c-" + e.id);
     if (cb) cb.addEventListener("change", function () {
       if (cb.checked) state.done[e.id] = true; else delete state.done[e.id];
@@ -411,26 +675,21 @@
   }
   api("/api/intervals").then(function (r) { icu.configured = !!(r && r.configured); renderIcuBar(); }).catch(function () {});
 
-  // Training als Zwift-bestand. Gebruikt de training zoals hij nu staat (ook ingekort).
-  function downloadZwo(sid) {
-    const e = findEff(sid);
-    if (!e) return;
-    const xmlText = zwoText(e);
-    const file = zwoName(e).replace(/[^\w\- ]+/g, "").replace(/\s+/g, "_") + ".zwo";
-    const blob = new Blob([xmlText], { type: "application/xml" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = file;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-    toast("Gedownload. Zet het bestand in Documenten/Zwift/Workouts/<je Zwift-id>, zie 'Trainingen naar Zwift'.");
-  }
-
+  $("sessions").addEventListener("input", function (ev) {
+    const t = ev.target;
+    if (!t.id || t.id.indexOf("ftpavg-") !== 0) return;
+    const avg = +t.value, out = $("ftpprev-" + t.dataset.sid);
+    if (!out) return;
+    if (avg >= 100 && avg <= 500) {
+      const nv = Math.round(avg * 0.95), d = nv - state.ftp;
+      out.textContent = "Nieuwe FTP " + nv + " W (" + (d >= 0 ? "+" : "−") + Math.abs(d) + " W)";
+    } else out.textContent = "";
+  });
   // Klikken in kaarten (aanpassen, koppelen)
   $("sessions").addEventListener("click", function (ev) {
     const b = ev.target.closest("[data-act]");
     if (!b) return;
     const sid = b.dataset.sid, act = b.dataset.act;
-    if (act === "zwo") { downloadZwo(sid); return; }
     if (act === "ovopen") { openPanel = openPanel === sid ? null : sid; renderWeek(); return; }
     if (act === "ovclose") { openPanel = null; renderWeek(); return; }
     if (act === "ovreset") { delete state.ov[sid]; openPanel = null; save(); rematch(); renderAll(); icuResync(sid); toast("Training staat weer zoals gepland."); return; }
@@ -446,6 +705,22 @@
       if (s) delete state.done[sid];
       openPanel = null; save(); rematch(); renderAll(); icuResync(sid);
       toast(s ? "Overgeslagen. Volgende training gewoon volgens plan." : (m ? "Aangepast naar " + fmtH(+m) + "." : "Opgeslagen."));
+      return;
+    }
+    if (act === "ftpset") {
+      const inp = $("ftpavg-" + sid), avg = Math.round(+inp.value);
+      if (!(avg >= 100 && avg <= 500)) { toast("Vul je gemiddelde vermogen over de 20 minuten in, tussen 100 en 500 W."); inp.focus(); return; }
+      const nv = Math.round(avg * 0.95);
+      state.done[sid] = true;
+      setFtp(nv, "20-minutentest", sid, avg);
+      return;
+    }
+    if (act === "ftpundo") {
+      const x = state.ftpLog.find(function (y) { return y.sid === sid; });
+      if (!x) return;
+      state.ftpLog = state.ftpLog.filter(function (y) { return y !== x; });
+      state.ftp = x.prev; syncInputs(); save(); rematch(); renderAll();
+      toast("Terug naar FTP " + x.prev + " W.");
       return;
     }
     if (act === "where") {
@@ -468,12 +743,12 @@
         const wk = WEEKS[n];
         const list = weekEff(wk);
         const cell = function (d) {
-          const e = list.find(function (x) { return x.day === d && !x.extra; });
+          const e = list.find(function (x) { return x.day === d && !x.extra && !x.comp; });
           if (!e) return "<td></td>";
           const tag = e.skip ? " <span class='sub'>(overgeslagen)</span>" : (isDone(e) ? " <span class='ok'>✓</span>" : "");
           return "<td><div class='cell' style='--kc:" + cssVar(KIND[e.w.kind][1]) + "'><span class='dot'></span><span>" + esc(e.title) + tag + "</span></div></td>";
         };
-        const mid = list.some(function (x) { return x.day === "thu" && !x.extra; }) ? cell("thu") : cell("fri");
+        const mid = list.some(function (x) { return x.day === "thu" && !x.extra && !x.comp; }) ? cell("thu") : cell("fri");
         const xe = list.find(function (x) { return x.extra; });
         const xcell = state.extra.on ? (xe ? "<td><div class='cell' style='--kc:" + cssVar(KIND[xe.w.kind][1]) + "'><span class='dot'></span><span>" + esc(xe.title.replace(/ · extra$/, "")) + (xe.skip ? " <span class='sub'>(overgeslagen)</span>" : (isDone(xe) ? " <span class='ok'>✓</span>" : "")) + "</span></div></td>" : "<td class='sub'>–</td>") : "";
         const active = list.filter(function (e) { return !e.skip; });
@@ -760,7 +1035,7 @@
   function syncInputs() { $("ftp").value = state.ftp; $("kg").value = state.kg; }
   $("ftp").addEventListener("change", function (e) {
     const v = Math.round(+e.target.value);
-    if (v >= 120 && v <= 450) { state.ftp = v; save(); rematch(); renderAll(); toast("FTP " + v + " W: alle wattages zijn bijgewerkt."); }
+    if (v >= 120 && v <= 450) { if (v !== state.ftp) setFtp(v, "handmatig aangepast"); }
     else { e.target.value = state.ftp; toast("Vul een FTP tussen 120 en 450 W in."); }
   });
   $("kg").addEventListener("change", function (e) { const v = +e.target.value; if (v >= 45 && v <= 140) { state.kg = v; save(); renderAll(); } else e.target.value = state.kg; });
@@ -771,7 +1046,7 @@
   $("syncBtn").addEventListener("click", syncStrava);
   $("ftpApply").addEventListener("click", function () {
     if (!me || !me.ftp) return;
-    state.ftp = me.ftp; syncInputs(); save(); rematch(); renderAll(); toast("FTP " + me.ftp + " W: alle wattages zijn bijgewerkt.");
+    setFtp(me.ftp, "overgenomen uit Strava");
   });
   $("logoutBtn").addEventListener("click", async function () {
     try { await api("/api/auth/logout", { method: "POST" }); } catch (e) {}
