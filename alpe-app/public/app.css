@@ -282,3 +282,21 @@ nav.tabs::-webkit-scrollbar { display: none }
 .fuelbody { padding: 0 14px 10px; display: grid; gap: 5px }
 .fuelbody ul { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 3px }
 .fuelbody .row b { font-weight: 600 }
+
+/* eten deze week */
+.diet { margin-top: 24px }
+.diet details > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; list-style: none }
+.diet details > summary::-webkit-details-marker { display: none }
+.diet details > summary h2 { font-size: 24px; margin: 0 }
+.diet details > summary::after { content: "Tonen"; margin-left: auto; font-size: 13px; color: var(--accent) }
+.diet details[open] > summary::after { content: "Verbergen" }
+.diet .sub { color: var(--muted); font-size: 13px }
+.diet > details > p { margin: 8px 0 12px; max-width: 80ch }
+.dietlist { display: grid; gap: 8px }
+.dietday { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .8fr) minmax(0, 2.2fr); gap: 8px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 14px }
+.dietday.today { border-color: var(--fg) }
+.dietday.load { border-left: 5px solid var(--sign) }
+.dietday .dd, .dietday .dg { display: grid; gap: 2px; align-content: start }
+.dietday .dg b { font-size: 17px }
+.dietday .dw p { margin: 0 0 4px }
+@media (max-width: 760px) { .dietday { grid-template-columns: 1fr 1fr } .dietday .dw { grid-column: 1 / -1 } }

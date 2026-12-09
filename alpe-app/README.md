@@ -34,6 +34,14 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - **Gewicht** (bovenin) bepaalt het drinken (zweetverlies), het eten vooraf (1 tot 3 g per kilo) en het herstel daarna (1 g koolhydraten en 0,3 g eiwit per kilo).
 - **Weer**: binnen telt als warm; buiten gebruikt de app de gevoelstemperatuur uit de verwachting, of het maandgemiddelde voor Twente als er nog geen verwachting is. Kou: eten aan de bovenkant; warmte: meer drinken en meer zout.
 
+### Eten deze week
+
+- Onder de trainingen staat **Eten deze week**: per dag hoeveel koolhydraten (gram per kilo en in gram voor jouw gewicht), afgestemd op de training van vandaag én morgen. Richtlijnen: rustdag 3 tot 4 g/kg, lichte dag 4 tot 5, 1 tot 1,5 uur 5 tot 7, lange training 6 tot 9, zeer lang 8 tot 10.
+- De dag voor een lange rit vul je aan (6 tot 7 g/kg), de dag voor de harde woensdag niet lijnen.
+- Zaterdag voor de generale repetitie (week 27): licht stapelen oefenen (7 tot 9 g/kg).
+- Alpe: 1 en 2 juni stapelen (8 tot 10 g/kg, makkelijk verteerbaar), 3 juni ontbijt 2 tot 3 g/kg drie uur voor de start, 4 juni herstel.
+- Eiwit 1,6 g per kilo per dag, verdeeld over vier momenten. Afvallen alleen op rustdagen en niet in de laatste weken.
+
 ### Extra trainingsdag
 
 - Zet vanaf een gekozen week een vierde dag aan (maandag, dinsdag, donderdag of zaterdag) met een maximale duur.

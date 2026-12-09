@@ -1,7 +1,7 @@
 /* Alpe d'HuZes trainingsplan: interface, opslag en Strava-koppeling. */
 (function () {
   "use strict";
-  const P = window.AlpePlan, L = window.AlpeLogic, S = window.AlpeSeason, F = window.AlpeFuel;
+  const P = window.AlpePlan, L = window.AlpeLogic, S = window.AlpeSeason, F = window.AlpeFuel, D = window.AlpeDiet;
   const { DAY, START, EVENT, MONTHS, DAYN, KIND, PHASES, FOCUS, WEEKS, ZWIFT_END } = P;
   const minutes = P.minutes, fmtH = P.fmtH;
   const WEEKDAYS = ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"];
@@ -184,6 +184,7 @@
     $("wkStrava").textContent = me && me.connected && lastSync ? (any ? fmtH(ridden) : "0:00") : "–";
     $("wkFocus").innerHTML = "<b>Focus van de week</b>" + esc(FOCUS[wk.n] || wk.phase.text);
     renderCompAdvice(wk);
+    renderDiet(wk);
     $("prevWk").disabled = selWeek === 0; $("nextWk").disabled = selWeek === 30;
     const box = $("sessions"); box.innerHTML = "";
     list.forEach(function (e) { box.appendChild(sessionCard(e, wk)); });
@@ -303,6 +304,45 @@
     }
     if (e.date <= todayUTC()) return "<div class='match'><div class='row sub'>Geen rit op Strava op " + dshort(e.date) + ".</div></div>";
     return "";
+  }
+
+  // Eten per dag: koolhydraten afgestemd op vandaag en morgen, stapelen voor de Alpe
+  function dayLoads(fromWeek, toWeek) {
+    const map = {};
+    for (let n = Math.max(0, fromWeek); n <= Math.min(30, toWeek); n++) {
+      weekEff(WEEKS[n]).forEach(function (e) {
+        if (e.skip) return;
+        const d = iso(e.date), o = map[d] || (map[d] = { min: 0, hard: 0, titles: [], event: false });
+        o.min += e.w.kind === "event" ? 600 : minutes(e.w);
+        e.w.steps.forEach(function (s) { const p = s[1] == null ? 105 : (s[1] + s[2]) / 2; if (p >= 85) o.hard += s[0]; });
+        o.titles.push(e.title);
+        if (e.w.kind === "event") o.event = true;
+      });
+    }
+    return map;
+  }
+  function renderDiet(wk) {
+    const el = $("wkDiet");
+    const loads = dayLoads(wk.n, wk.n + 1);
+    const evIso = iso(EVENT), ev1 = iso(EVENT - DAY), ev2 = iso(EVENT - 2 * DAY);
+    const reh = WEEKS[27] ? iso(WEEKS[27].mon + 5 * DAY) : "";
+    const today = iso(todayUTC());
+    let rows = "";
+    for (let i = 0; i < 7; i++) {
+      const t = wk.mon + i * DAY, d = iso(t), dn = iso(t + DAY);
+      const r = D.day({ kg: state.kg, today: loads[d] || { min: 0, hard: 0, event: d === evIso }, tomorrow: loads[dn] || { min: 0, hard: 0 },
+        loading: d === ev1 ? 1 : d === ev2 ? 2 : 0, rehearsalEve: d === reh, afterEvent: d === iso(EVENT + DAY), taper: wk.n >= 28 });
+      const tr = loads[d] ? loads[d].titles.join(" + ") : "Geen training";
+      rows += "<div class='dietday" + (d === today ? " today" : "") + (r.tag === "stapelen" || r.tag === "Alpe-dag" || r.tag === "licht stapelen" ? " load" : "") + "'>" +
+        "<div class='dd'><b>" + dshort(t) + "</b><span class='sub'>" + esc(tr) + "</span></div>" +
+        "<div class='dg'><b class='num'>" + r.gLo + "–" + r.gHi + " g</b><span class='sub'>" + r.lo + "–" + r.hi + " g per kilo · " + esc(r.tag) + "</span></div>" +
+        "<div class='dw'>" + r.why.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") + "</div></div>";
+    }
+    const any = D.day({ kg: state.kg, today: { min: 0, hard: 0 } });
+    el.innerHTML = "<details" + (lsGet("alpe-diet-open") === "1" ? " open" : "") + "><summary><h2>Eten deze week</h2><span class='sub'>Koolhydraten per dag, afgestemd op je training van vandaag en morgen</span></summary>" +
+      "<p class='sub'>Voor " + Math.round(state.kg) + " kg. Wat je op de fiets eet, telt mee. Eiwit elke dag ongeveer " + any.protein + " g (1,6 g per kilo), verdeeld over 4 momenten van 25 tot 35 g. " + esc(D.PER100) + "</p>" +
+      "<div class='dietlist'>" + rows + "</div></details>";
+    el.querySelector("details").addEventListener("toggle", function (ev) { lsSet("alpe-diet-open", ev.target.open ? "1" : "0"); });
   }
 
   // Voeding voor deze training: verbruik, koolhydraten per uur, drinken en een voorbeeld
