@@ -7,7 +7,6 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - 30 weken plan met wattages op basis van je FTP (bovenin aan te passen).
 - **Lukt niet?** per training: minder tijd, andere dag in dezelfde week, of overslaan. Bij minder tijd past de app de training aan: werkblokken gaan voor, zone 2 wordt korter. Is de tijd te kort voor de opbouw, dan wordt het een rit op hoge zone 2.
 - **Strava-koppeling**: een rit wordt automatisch gekoppeld aan de training van dezelfde datum (de geplande dag, of de dag waarnaar je de training verplaatst hebt).
-- **Naar Zwift**: elke training is te downloaden als Zwift-trainingsbestand (.zwo), zoals hij op dat moment staat (ook ingekort). Zet het in `Documenten/Zwift/Workouts/<je Zwift-id>/` en hij staat in Zwift onder *Custom Workouts*. Zwift heeft geen openbare API, dus rechtstreeks in je profiel zetten kan niet.
 - **intervals.icu → Zwift**: met de knop **Week naar intervals.icu** zet de app de trainingen van die week (vanaf vandaag) in je intervals.icu-kalender. intervals.icu zet ze via de officiële Zwift-koppeling in Zwift onder *Workouts → Custom → Intervals.icu*. Pas je een verstuurde training aan of sla je hem over, dan werkt de app intervals.icu meteen bij. Polarized.cc heeft geen openbare API, daarom loopt dit via intervals.icu.
 - **Historie**: de app haalt de ritten van de 12 maanden vóór het plan op en toont per week je gereden uren, naast de weken van het plan.
 - Voortgang wordt per Strava-account opgeslagen, dus telefoon en laptop tonen hetzelfde.

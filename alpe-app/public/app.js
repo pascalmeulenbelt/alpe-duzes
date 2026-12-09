@@ -460,8 +460,7 @@
       matchBlock(e) +
       (openPanel === e.id ? ovPanel(e, wk) : "") +
       "<div class='s-foot'>" + (e.skip ? "" : (matches[e.id] && matches[e.id].act && !state.done[e.id]) ? "<span class='check' style='color:var(--ok)'>✓ Gedaan via Strava</span>" : "<label class='check' for='c-" + e.id + "'><input type='checkbox' id='c-" + e.id + "'" + (state.done[e.id] ? " checked" : "") + "> Gedaan</label>") +
-      (w.kind === "event" || e.skip ? "" : "<button class='btn' type='button' data-act='zwo' data-sid='" + e.id + "' style='margin-left:auto' title='Download als Zwift-training (.zwo)'>Naar Zwift</button>") +
-      (w.kind === "event" ? "" : "<button class='btn' type='button' data-act='ovopen' data-sid='" + e.id + "'" + (e.skip ? " style='margin-left:auto'" : "") + ">" + (openPanel === e.id ? "Sluiten" : "Lukt niet?") + "</button>") + "</div>";
+      (w.kind === "event" ? "" : "<button class='btn' type='button' data-act='ovopen' data-sid='" + e.id + "' style='margin-left:auto'>" + (openPanel === e.id ? "Sluiten" : "Lukt niet?") + "</button>") + "</div>";
     const cb = el.querySelector("#c-" + e.id);
     if (cb) cb.addEventListener("change", function () {
       if (cb.checked) state.done[e.id] = true; else delete state.done[e.id];
@@ -531,26 +530,11 @@
   }
   api("/api/intervals").then(function (r) { icu.configured = !!(r && r.configured); renderIcuBar(); }).catch(function () {});
 
-  // Training als Zwift-bestand. Gebruikt de training zoals hij nu staat (ook ingekort).
-  function downloadZwo(sid) {
-    const e = findEff(sid);
-    if (!e) return;
-    const xmlText = zwoText(e);
-    const file = zwoName(e).replace(/[^\w\- ]+/g, "").replace(/\s+/g, "_") + ".zwo";
-    const blob = new Blob([xmlText], { type: "application/xml" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = file;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-    toast("Gedownload. Zet het bestand in Documenten/Zwift/Workouts/<je Zwift-id>, zie 'Trainingen naar Zwift'.");
-  }
-
   // Klikken in kaarten (aanpassen, koppelen)
   $("sessions").addEventListener("click", function (ev) {
     const b = ev.target.closest("[data-act]");
     if (!b) return;
     const sid = b.dataset.sid, act = b.dataset.act;
-    if (act === "zwo") { downloadZwo(sid); return; }
     if (act === "ovopen") { openPanel = openPanel === sid ? null : sid; renderWeek(); return; }
     if (act === "ovclose") { openPanel = null; renderWeek(); return; }
     if (act === "ovreset") { delete state.ov[sid]; openPanel = null; save(); rematch(); renderAll(); icuResync(sid); toast("Training staat weer zoals gepland."); return; }
