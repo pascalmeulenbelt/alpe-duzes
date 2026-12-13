@@ -16,7 +16,10 @@
     o.season = Object.assign({ indoorMax: 90 }, o.season || {});
     o.extra = Object.assign({ on: false, fromWeek: 0, day: "sat", max: 90 }, o.extra || {});
     o.comp = Object.assign({}, o.comp || {});
-    o.ftpLog = Array.isArray(o.ftpLog) ? o.ftpLog : [];   // [{ date, ftp, prev, src }]   // inhaaldag per week: { weeknummer: 'YYYY-MM-DD' }
+    o.ftpLog = Array.isArray(o.ftpLog) ? o.ftpLog : [];
+    // Meetblok: vaste wattages (bewust niet als % FTP), zodat je hartslag erin vergelijkbaar blijft over maanden.
+    o.lthr = o.lthr || 0;   // drempelhartslag; 0 = nog niet ingesteld (dan uit Strava of 168)
+    o.measure = Object.assign({ w1: 130, w2: 170, since: "2026-12-14" }, o.measure || {});   // [{ date, ftp, prev, src }]   // inhaaldag per week: { weeknummer: 'YYYY-MM-DD' }
     return o;
   }
   state = normalize(state);
@@ -78,6 +81,27 @@
     if (S.isWinter(date) && minutes(w) > state.season.indoorMax) { res.where = "binnen"; res.why = "winter: gepland als binnenrit, weer volgt 16 dagen vooraf"; return res; }
     res.where = "buiten"; res.why = "seizoen"; return res;
   }
+  // Elke binnentraining begint met het meetblok: 5 minuten op w1 en 6 minuten op w2, altijd dezelfde wattages.
+  // De opwarming wordt daarvoor gebruikt, dus de training wordt niet langer.
+  function withMeasure(w) {
+    const steps = w.steps.map(function (x) { return x.slice(); });
+    const i = steps.findIndex(function (x) { return /^(Opwarmen|Inrijden|Inrijden en zone 2)$/.test(x[3]); });
+    if (i < 0) return w;
+    let take = 11 - steps[i][0];
+    const keep = Math.max(0, steps[i][0] - 11);
+    if (take > 0) {
+      // korte opwarming: de ontbrekende minuten van het volgende rustige blok afhalen
+      const j = steps.findIndex(function (x, k) { return k > i && x[1] != null && x[1] < 76 && x[0] - take >= 5; });
+      if (j < 0) return w;
+      steps[j][0] -= take;
+    }
+    const p1 = Math.round(state.measure.w1 / state.ftp * 1000) / 10, p2 = Math.round(state.measure.w2 / state.ftp * 1000) / 10;
+    const repl = [[5, p1, p1, "Meetblok 1/2", "Vast vermogen, rustig inrollen"], [6, p2, p2, "Meetblok 2/2", "Vast vermogen. Je hartslag hier is je conditiemeter: niet versnellen, ERG aan"]];
+    if (keep > 0) repl.push([keep, steps[i][1], steps[i][2], steps[i][3], steps[i][4]]);
+    steps.splice.apply(steps, [i, 1].concat(repl));
+    return Object.assign({}, w, { steps: steps, measure: true });
+  }
+
   function eff(s) {
     const o = state.ov[s.id] || {};
     let w = o.min ? L.adapt(s.w, o.min, s.day) : s.w;
@@ -85,7 +109,8 @@
     const place = placeOf(s, date, w);
     if (place.where === "binnen") w = S.indoorize(w, state.season.indoorMax, s.day);
     else if (place.where === "buiten" && place.light && date >= todayUTC()) w = S.fitDaylight(w, place.light.usable, s.day);
-    return { id: s.id, day: s.day, base: s, w: w, date: date, title: w === s.w ? s.title : w.title, skip: !!o.skip, ov: o, place: place, extra: !!s.extra, comp: !!s.comp, moved: !!o.date && o.date !== iso(s.date) };
+    if ((place.where === "zwift" || place.where === "binnen") && w.kind !== "event" && iso(date) >= state.measure.since) w = withMeasure(w);
+    return { id: s.id, day: s.day, base: s, w: w, date: date, title: w === s.w || !w.title ? s.title : w.title, skip: !!o.skip, ov: o, place: place, extra: !!s.extra, comp: !!s.comp, moved: !!o.date && o.date !== iso(s.date) };
   }
   // Trainingen van een week zonder inhaaldag: het plan plus de extra dag als die aan staat.
   function baseSessions(wk) {
@@ -275,12 +300,15 @@
     });
   }
 
+  // Drempelhartslag: jouw instelling, anders uit je Strava-zones, anders 168.
+  function lthr() { return state.lthr || (me && me.lthr) || 168; }
   function stepRows(w) {
     return w.steps.map(function (st) {
       const kc = cssVar(KIND[P.stepKind(st[1])][1]);
       const wt = st[1] == null ? "max" : (st[1] === st[2] ? watts(st[1]) : watts(st[1]) + "–" + watts(st[2])) + " W";
-      const pct = st[1] == null ? "" : st[1] + (st[1] === st[2] ? "" : "–" + st[2]) + "%";
-      return "<tr><td class='t'>" + fmtDur(st[0]) + "</td><td><span class='bar' style='background:" + kc + "'></span>" + esc(st[3]) + (st[4] ? "<small>" + esc(st[4]) + "</small>" : "") + "</td><td class='w'>" + wt + "<small>" + pct + "</small></td></tr>";
+      const pct = st[1] == null ? "" : Math.round(st[1]) + (st[1] === st[2] ? "" : "–" + Math.round(st[2])) + "%";
+      const hr = L.hrRange(st[1], st[2], lthr());
+      return "<tr><td class='t'>" + fmtDur(st[0]) + "</td><td><span class='bar' style='background:" + kc + "'></span>" + esc(st[3]) + (st[4] ? "<small>" + esc(st[4]) + "</small>" : "") + "</td><td class='w'>" + wt + "<small>" + pct + "</small></td><td class='hr'>" + (hr ? L.hrText(hr).replace(" bpm", "") + "<small>bpm</small>" : "") + "</td></tr>";
     }).join("");
   }
 
@@ -306,6 +334,79 @@
     }
     if (e.date <= todayUTC()) return "<div class='match'><div class='row sub'>Geen rit op Strava op " + dshort(e.date) + ".</div></div>";
     return "";
+  }
+
+  // Stopregel (Van der Poel): zakt je vermogen meer dan 3% onder het doel, dan stop je met de blokken.
+  function stopRule(e) {
+    const w = e.w;
+    if (e.skip || w.kind === "test" || w.kind === "event") return "";
+    const work = w.steps.filter(function (s) { return s[1] != null && s[1] >= 85 && !/^(Openen|Prikkel)/.test(s[3]); });
+    if (work.length < 1 || work.reduce(function (a, s) { return a + s[0]; }, 0) < 15) return "";
+    const lo = Math.min.apply(null, work.map(function (s) { return s[1]; })), hi = Math.max.apply(null, work.map(function (s) { return s[2]; }));
+    const floor = Math.round(watts(lo) * 0.97);
+    return "<div class='stoprule'><b>Stopregel</b> Zakt je vermogen in een blok onder de " + floor + " W (3% onder de " + watts(lo) + "–" + watts(hi) + " W die gepland staat) en kom je er binnen een minuut niet meer bij, stop dan met de blokken. Rij 15 minuten rustig uit en houd de volgende dag rust. Dat is geen falen: je lichaam vraagt om herstel, en een geforceerd blok kost je meer dan het oplevert.</div>";
+  }
+  // Meetblok: uitslag van de gekoppelde rit
+  function measurePoints() {
+    const pts = [];
+    acts.forEach(function (a) {
+      const h = hists[a.id], m = h && h.measure;
+      if (m && m.ok && m.target === state.measure.w2 && a.date >= state.measure.since) pts.push({ date: a.date, hr: m.hr, w: m.w, id: a.id, name: a.name });
+    });
+    return pts.sort(function (x, y) { return x.date.localeCompare(y.date); });
+  }
+  function measureVerdict(pts, idx) {
+    const cur = pts[idx], prev = pts.slice(Math.max(0, idx - 6), idx);
+    if (prev.length < 3) return { level: "info", text: "Nog te weinig metingen voor een vergelijking. Na een paar binnentrainingen zie je hier je normale hartslag bij " + state.measure.w2 + " W." };
+    const base = prev.reduce(function (a, p) { return a + p.hr; }, 0) / prev.length, d = Math.round((cur.hr - base) * 10) / 10;
+    const dTxt = String(Math.abs(d)).replace(".", ",") + " slagen " + (d < 0 ? "lager" : "hoger") + " dan je gemiddelde van de laatste " + prev.length + " metingen, " + String(Math.round(base * 10) / 10).replace(".", ",") + " bpm";
+    if (d <= -8) return { level: "let", text: "Veel lager dan normaal (" + dTxt + "). Voel je je fris, dan is je conditie gegroeid. Heb je zware benen of slecht geslapen, dan kan een lage hartslag juist vermoeidheid betekenen: neem dan een extra rustdag of houd het rustig." };
+    if (d >= 8) return { level: "let", text: "Veel hoger dan normaal (" + dTxt + "). Let op beginnende ziekte, stress, slecht slapen of een warme kamer. Houd de harde training rustig of schuif hem een dag op." };
+    return { level: "ok", text: "Normaal (" + dTxt + "). Je kunt trainen zoals gepland." };
+  }
+  function measureLine(e) {
+    if (!e.w.measure || e.skip) return "";
+    const m = matches[e.id], h = m && m.act ? hists[m.act.id] : null, ms = h && h.measure;
+    if (!ms) return "<div class='measure sub'>Meetblok: de eerste 11 minuten rij je altijd op " + state.measure.w1 + " en " + state.measure.w2 + " W. Na de rit haalt de app je hartslag uit Strava.</div>";
+    if (!ms.ok) return "<div class='measure sub'>Meetblok niet bruikbaar" + (ms.reason ? " (" + esc(ms.reason) + ")" : ms.w ? " (vermogen " + ms.w + " W in plaats van " + ms.target + " W)" : "") + ".</div>";
+    const pts = measurePoints(), idx = pts.findIndex(function (p) { return p.id === m.act.id; });
+    const v = idx >= 0 ? measureVerdict(pts, idx) : null;
+    return "<div class='measure " + (v ? v.level : "") + "'><b>Meetblok: " + String(ms.hr).replace(".", ",") + " bpm bij " + ms.w + " W</b>" + (v ? "<span>" + esc(v.text) + "</span>" : "") + "</div>";
+  }
+  function renderMeasure() {
+    const el = $("measurePanel");
+    if (!el) return;
+    const li = $("lthrIn");
+    if (li && document.activeElement !== li) { li.value = state.lthr || ""; li.placeholder = String(lthr()); }
+    const pts = measurePoints();
+    let html = "<p>Elke binnentraining begint met 5 minuten op " + state.measure.w1 + " W en 6 minuten op " + state.measure.w2 + " W. Die wattages blijven altijd hetzelfde, ook als je FTP verandert. De app haalt je gemiddelde hartslag van minuut 6 tot 11 uit Strava.</p>" +
+      "<ul class='advice'><li class='info'><b>Hoe lees je het</b>Over weken: een dalende lijn betekent dat je fitter wordt. Per training: veel hoger dan normaal wijst op ziekte, stress of slecht slapen; veel lager kan bij zware benen juist vermoeidheid zijn. Ventilator, kamertemperatuur, cafeïne en slaap tellen mee, dus houd die zo gelijk mogelijk.</li></ul>";
+    if (!pts.length) { el.innerHTML = html + "<p class='sub'>Nog geen metingen. Ze verschijnen na je eerste binnentraining met het meetblok, als Strava gekoppeld is.</p>"; return; }
+    // trend: laatste 28 dagen tegenover de 28 dagen daarvoor
+    const now = Date.parse(pts[pts.length - 1].date + "T00:00:00Z");
+    const avg = function (a) { return a.reduce(function (x, p) { return x + p.hr; }, 0) / a.length; };
+    const recent = pts.filter(function (p) { return Date.parse(p.date + "T00:00:00Z") > now - 28 * DAY; });
+    const older = pts.filter(function (p) { const t = Date.parse(p.date + "T00:00:00Z"); return t <= now - 28 * DAY && t > now - 56 * DAY; });
+    let trend = "";
+    if (recent.length >= 3 && older.length >= 3) {
+      const d = Math.round((avg(recent) - avg(older)) * 10) / 10;
+      trend = d <= -2 ? "Je hartslag bij " + state.measure.w2 + " W is " + String(-d).replace(".", ",") + " slagen lager dan de maand ervoor: je aerobe conditie groeit." :
+        d >= 2 ? "Je hartslag bij " + state.measure.w2 + " W is " + String(d).replace(".", ",") + " slagen hoger dan de maand ervoor. Kijk naar slaap, stress en vermoeidheid; een paar rustigere dagen kunnen helpen." :
+        "Je hartslag bij " + state.measure.w2 + " W is stabiel ten opzichte van de maand ervoor.";
+    }
+    const last = measureVerdict(pts, pts.length - 1);
+    // grafiek
+    const W = 640, H = 200, l = 36, r = 12, t = 14, b = 28;
+    const hrs = pts.map(function (p) { return p.hr; }), mn = Math.floor(Math.min.apply(null, hrs) / 5) * 5 - 5, mx = Math.ceil(Math.max.apply(null, hrs) / 5) * 5 + 5;
+    const t0 = Date.parse(pts[0].date + "T00:00:00Z"), t1 = Math.max(t0 + 7 * DAY, now);
+    const X = function (d) { return l + (Date.parse(d + "T00:00:00Z") - t0) / (t1 - t0) * (W - l - r); }, Y = function (v) { return t + (mx - v) / (mx - mn) * (H - t - b); };
+    let svg = "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='Hartslag in het meetblok per training'>";
+    for (let v = mn; v <= mx; v += 5) svg += "<line class='grid' x1='" + l + "' x2='" + (W - r) + "' y1='" + Y(v).toFixed(1) + "' y2='" + Y(v).toFixed(1) + "'/><text x='" + (l - 6) + "' y='" + (Y(v) + 4).toFixed(1) + "' text-anchor='end'>" + v + "</text>";
+    svg += "<polyline class='hrline' points='" + pts.map(function (p) { return X(p.date).toFixed(1) + "," + Y(p.hr).toFixed(1); }).join(" ") + "'/>";
+    pts.forEach(function (p, i) { svg += "<circle class='hrdot" + (i === pts.length - 1 ? " last" : "") + "' cx='" + X(p.date).toFixed(1) + "' cy='" + Y(p.hr).toFixed(1) + "' r='" + (i === pts.length - 1 ? 5 : 3.5) + "'><title>" + dshort(Date.parse(p.date + "T00:00:00Z")) + ": " + p.hr + " bpm bij " + p.w + " W</title></circle>"; });
+    svg += "<text x='" + l + "' y='" + (H - 8) + "'>" + dshort(t0) + "</text><text x='" + (W - r) + "' y='" + (H - 8) + "' text-anchor='end'>" + dshort(now) + "</text></svg>";
+    el.innerHTML = html + "<div class='lightchart'>" + svg + "</div>" +
+      "<ul class='advice'><li class='" + last.level + "'><b>Laatste meting: " + String(pts[pts.length - 1].hr).replace(".", ",") + " bpm</b>" + esc(last.text) + "</li>" + (trend ? "<li class='info'><b>Trend</b>" + esc(trend) + "</li>" : "") + "</ul>";
   }
 
   // FTP-test: 20-minutengemiddelde invullen, FTP = 95% daarvan
@@ -599,7 +700,10 @@
       "<div class='s-title'><h3>" + esc(e.title) + "</h3><div class='chips'>" + chips + "</div></div></div>" +
       "<table class='steps'><tbody>" + stepRows(w) + "</tbody></table>" +
       "<div class='note'>" + esc(w.note) + "</div>" +
+      pepBlock(e) +
       (w.kind === "test" && !e.skip ? testBlock(e) : "") +
+      stopRule(e) +
+      measureLine(e) +
       fuelBlock(e) +
       placeBlock(e) +
       matchBlock(e) +
@@ -625,8 +729,15 @@
     const day = String(d.getUTCDate()).padStart(2, "0") + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
     return "Alpe " + day + " " + e.title + (e.w.adapted ? " (" + fmtH(minutes(e.w)) + ")" : "");
   }
+  function wkOf(e) { return WEEKS[Math.max(0, Math.min(WEEKS.length - 1, Math.floor((e.date - START) / (7 * DAY))))]; }
+  function pepOf(e) { return window.AlpeMotivate ? window.AlpeMotivate.pep(e, wkOf(e), EVENT) : null; }
+  function pepBlock(e) {
+    if (e.skip) return "";
+    const p = pepOf(e);
+    return p && p.card ? "<div class='pep'><b>Coach</b> " + esc(p.card) + "</div>" : "";
+  }
   function zwoText(e) {
-    return L.toZwo(e.w, { name: zwoName(e), description: e.w.note + " Gemaakt voor FTP " + state.ftp + " W; Zwift rekent met de FTP in je Zwift-profiel." });
+    return L.toZwo(e.w, { name: zwoName(e), ftp: state.ftp, lthr: lthr(), pep: pepOf(e), description: e.w.note + " Gemaakt voor FTP " + state.ftp + " W; Zwift rekent met de FTP in je Zwift-profiel." });
   }
   // Wat er van een week naar intervals.icu gaat: alles vanaf vandaag, behalve overgeslagen en de Alpe-dag zelf.
   function icuWeek(wk) {
@@ -867,6 +978,12 @@
     } catch (e) { renderWxNext(); }
   }
 
+  $("lthrIn").addEventListener("change", function (e) {
+    const v = Math.round(+e.target.value);
+    if (!e.target.value) { state.lthr = 0; save(); renderAll(); toast("Drempelhartslag: " + lthr() + " bpm (automatisch)."); return; }
+    if (v >= 120 && v <= 210) { state.lthr = v; save(); renderAll(); toast("Drempelhartslag " + v + " bpm: alle hartslagdoelen zijn bijgewerkt."); }
+    else { e.target.value = state.lthr || ""; toast("Vul een drempelhartslag tussen 120 en 210 in."); }
+  });
   $("inMax").addEventListener("change", function (e) { state.season.indoorMax = +e.target.value; save(); rematch(); renderAll(); toast("Binnenritten maximaal " + fmtH(state.season.indoorMax) + "."); });
   $("exOn").addEventListener("change", function (e) {
     state.extra.on = e.target.checked;
@@ -990,9 +1107,10 @@
       lsSet(ACTS_LS, JSON.stringify({ at: lastSync.getTime(), acts: acts }));
       rematch(); renderAll();
       // vermogensverdeling ophalen voor ritten in de planperiode met vermogen (max 30 per keer, cache op dit apparaat)
-      const todo = acts.filter(function (a) { return actTime(a) >= START && (a.power || a.avgW) && !hists[a.id]; }).slice(0, 30);
+      const needMeasure = function (a) { return /Virtual/.test(a.sport || "") && a.date >= state.measure.since; };
+      const todo = acts.filter(function (a) { return actTime(a) >= START && (a.power || a.avgW) && (!hists[a.id] || (needMeasure(a) && !("measure" in hists[a.id] && hists[a.id].measure && hists[a.id].measure.target === state.measure.w2))); }).slice(0, 30);
       for (let i = 0; i < todo.length; i++) {
-        try { hists[todo[i].id] = await api("/api/streams?id=" + encodeURIComponent(todo[i].id)); }
+        try { hists[todo[i].id] = await api("/api/streams?id=" + encodeURIComponent(todo[i].id) + (needMeasure(todo[i]) ? "&mw=" + state.measure.w2 : "")); }
         catch (e) { if (e.status === 429) { toast("Strava-limiet bereikt; de rest volgt later."); break; } }
       }
       if (todo.length) { saveHistCache(); rematch(); renderAll(); }
@@ -1027,7 +1145,7 @@
   }
   function renderAll() {
     $("daysLeft").textContent = Math.max(0, Math.round((EVENT - todayUTC()) / DAY));
-    renderStrip(); renderWeek(); renderSchema(); renderSetup(); renderCalc(); renderStravaBar();
+    renderStrip(); renderWeek(); renderSchema(); renderSetup(); renderMeasure(); renderCalc(); renderStravaBar();
   }
   window.addEventListener("hashchange", function () { route(); window.scrollTo(0, 0); });
 

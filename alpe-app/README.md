@@ -50,6 +50,23 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - Bij de test vul je je gemiddelde vermogen over de 20 minuten in; de app neemt 95% daarvan als nieuwe FTP en alle wattages in het schema schuiven mee. Ongedaan maken kan.
 - Elke FTP-wijziging (test, handmatig of uit Strava) wordt bijgehouden.
 
+### Stopregel en conditiemeter (naar Nils van der Poel)
+
+- **Stopregel** bij elke training met blokken: zakt je vermogen meer dan 3% onder de onderkant van het doel en kom je er binnen een minuut niet bij, stop dan met de blokken, rij rustig uit en neem rust.
+- **Meetblok**: elke binnentraining (vanaf 14 december 2026) begint met 5 minuten op 130 W en 6 minuten op 170 W. Deze wattages zijn vast, ook als je FTP verandert. Het meetblok vervangt een deel van de opwarming; de training wordt niet langer.
+- De app haalt je gemiddelde hartslag van minuut 6 tot 11 uit Strava (alleen als het vermogen daar binnen 8% van 170 W lag) en toont die bij de training en in de **Conditiemeter** (tab Indeling): een lijn over de weken, een oordeel per meting (normaal, veel hoger of veel lager dan je laatste metingen) en de trend van de laatste maand.
+
+### Hartslag per blok
+
+- Bij elk blok staat naast het vermogen ook de hartslag waarin je hoort te zitten, berekend uit je drempelhartslag (tab Indeling; standaard de ondergrens van zone 4 uit Strava, anders 168): zone 2 80 tot 86%, tempo 87 tot 92%, sweet spot 92 tot 96%, drempel 96 tot 101%. De bovenkant geldt voor het eind van een blok; de eerste 2 tot 3 minuten loopt je hartslag nog op.
+- In de Zwift-training (via intervals.icu) staan vermogen en hartslag in het bericht bij de start van elk blok, met tussentijdse coachberichten bij lange blokken (halverwege en in de laatste minuut).
+
+### Coach en aanmoediging
+
+- Bij elke training staat een korte coachregel, gebaseerd op de mentale lessen van Nils van der Poel: motivatie bewaken, saaie trainingen leuk maken, onderhandelen en belonen op lange ritten, vertrouwen door herhaling, en in de laatste weken je aanmoediging afspreken met je supporters.
+- In de training die via intervals.icu naar Zwift en de Garmin gaat staan drie aanmoedigingen: bij de start (met de aftelling naar de Alpe), halverwege (bij ritten vanaf 30 minuten) en bij het uitrijden.
+- De coachregels staan ook in het lijstje onder Week.
+
 ### Extra trainingsdag
 
 - Zet vanaf een gekozen week een vierde dag aan (maandag, dinsdag, donderdag of zaterdag) met een maximale duur.
