@@ -323,3 +323,44 @@ nav.tabs::-webkit-scrollbar { display: none }
 .lightchart .hrline { fill: none; stroke: var(--accent); stroke-width: 2 }
 .lightchart .hrdot { fill: var(--surface); stroke: var(--accent); stroke-width: 2 }
 .lightchart .hrdot.last { fill: var(--accent) }
+
+/* hartslag per blok */
+.steps td.hr { width: 1%; white-space: nowrap; text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; color: var(--k-drempel); padding-left: 4px }
+.steps td.hr small { display: block; color: var(--muted); font-size: 11px }
+
+/* live-coach */
+.live { display: grid; gap: 14px; max-width: 760px }
+.livebar { display: grid; gap: 8px }
+.livebar label.f { display: grid; gap: 3px; font-size: 13px; color: var(--muted) }
+.livebar select { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 100% }
+.liveconn { display: flex; flex-wrap: wrap; gap: 8px }
+.liveboard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) auto }
+.lv-step { display: grid; gap: 2px; min-width: 0 }
+.lv-step h2 { font-size: 30px; line-height: 1.05 }
+.lv-clock { text-align: right; display: grid; align-content: start }
+.lv-clock b { font-size: 40px; font-weight: 500; line-height: 1 }
+.lv-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.lv-m { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; border-top: 6px solid var(--line) }
+.lv-m b { font-size: 44px; font-weight: 500; line-height: 1.05 }
+.lv-m .tgt { color: var(--muted); font-size: 13px }
+.lv-m.ok { border-top-color: var(--ok) }
+.lv-m.hi { border-top-color: var(--k-drempel) }
+.lv-m.lo { border-top-color: var(--sign) }
+.lv-prog { grid-column: 1 / -1; display: flex; gap: 2px; height: 16px; position: relative }
+.lv-prog span { border-radius: 2px; opacity: .55 }
+.lv-prog span.cur { opacity: 1 }
+.lv-prog i { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--fg); border-radius: 2px }
+.lv-next { grid-column: 1 / -1 }
+.lv-msg { grid-column: 1 / -1; font-size: 18px; font-weight: 600; padding: 12px 14px; border-radius: 8px; background: var(--chip-bg); border-left: 6px solid var(--muted) }
+.lv-msg.step { border-left-color: var(--accent) }
+.lv-msg.ok { border-left-color: var(--ok) }
+.lv-msg.let { border-left-color: var(--sign) }
+.lv-msg.stop { border-left-color: var(--k-drempel); background: color-mix(in srgb, var(--k-drempel) 14%, var(--surface)) }
+.lv-ctl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.lv-log h3, .lv-sum h3 { font-size: 18px; margin-bottom: 6px }
+.lv-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow-y: auto; font-size: 13.5px }
+.lv-log li { padding: 5px 8px; border-left: 3px solid var(--line); background: var(--surface) }
+.lv-log li.let { border-left-color: var(--sign) } .lv-log li.stop { border-left-color: var(--k-drempel) } .lv-log li.ok { border-left-color: var(--ok) } .lv-log li.step { border-left-color: var(--accent) }
+.lv-log li .num { color: var(--muted); margin-right: 6px }
+.lv-sum td.neg { color: var(--k-drempel) } .lv-sum td.pos { color: var(--ok) }
+@media (max-width: 520px) { .lv-m b { font-size: 32px } .lv-step h2 { font-size: 24px } .lv-clock b { font-size: 30px } }

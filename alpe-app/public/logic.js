@@ -204,14 +204,39 @@
   // Vermogen in .zwo is een fractie van FTP, dus de training schaalt mee met je FTP in Zwift.
   const xml = (t) => String(t == null ? "" : t).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[c]));
   const frac = (p) => (Math.round(p * 10) / 1000).toFixed(3);
+  // Hartslagbereik bij een vermogen (% FTP), als deel van je drempelhartslag (LTHR).
+  // Bij een blok loopt de hartslag de eerste 2 tot 3 minuten nog op; de bovenkant geldt voor het eind van het blok.
+  const HR_BANDS = [[56, 0, 0.80, "herstel"], [76, 0.80, 0.86, "zone 2"], [88, 0.87, 0.92, "tempo"], [95, 0.92, 0.96, "sweet spot"], [106, 0.96, 1.01, "drempel"], [999, 1.0, 1.06, "boven drempel"]];
+  function hrRange(pctLo, pctHi, lthr) {
+    if (pctLo == null || !lthr) return null;
+    const mid = (pctLo + pctHi) / 2;
+    const b = HR_BANDS.find((x) => mid < x[0]);
+    return { lo: b[1] ? Math.round(lthr * b[1]) : null, hi: Math.round(lthr * b[2]), band: b[3] };
+  }
+  function hrText(r) { return !r ? "" : r.lo ? r.lo + "–" + r.hi + " bpm" : "onder " + r.hi + " bpm"; }
+
   function toZwo(w, opts) {
     const o = opts || {};
     const steps = w.steps.filter((s) => s[0] > 0);
     const last = steps.length - 1;
     const body = steps.map((s, i) => {
       const dur = Math.round(s[0] * 60);
-      const msg = s[4] ? s[3] + ": " + s[4] : s[3];
-      const txt = "<textevent timeoffset=\"0\" message=\"" + xml(msg) + "\"/>";
+      const hr = o.lthr ? hrRange(s[1], s[2], o.lthr) : null;
+      const wtxt = s[1] == null ? "" : o.ftp ? " · " + (s[1] === s[2] ? Math.round(o.ftp * s[1] / 100) : Math.round(o.ftp * s[1] / 100) + "-" + Math.round(o.ftp * s[2] / 100)) + " W" : "";
+      const msg = (s[4] ? s[3] + ": " + s[4] : s[3]) + wtxt + (hr ? " · hartslag " + hrText(hr) : "");
+      let txt = "<textevent timeoffset=\"0\" message=\"" + xml(msg) + "\"/>";
+      // Coach in Zwift: bij langere blokken tussentijds een herinnering aan je hartslag.
+      if (hr && dur >= 480) {
+        const hard = s[1] >= 85;
+        const marks = hard ? [Math.round(dur / 2)] : [];
+        if (!hard) for (let m = 1200; m < dur - 120; m += 1200) marks.push(m);
+        marks.forEach((m) => {
+          const tip = hard ? "Halverwege. Hartslag hoort nu richting " + hr.hi + " bpm te gaan. Ver erboven of zakt je vermogen? Denk aan de stopregel."
+            : "Check: hartslag " + hrText(hr) + ". Te hoog? Zet ERG 5% lager. En drinken.";
+          txt += "<textevent timeoffset=\"" + m + "\" message=\"" + xml(tip) + "\"/>";
+        });
+        if (hard && dur >= 600) txt += "<textevent timeoffset=\"" + (dur - 60) + "\" message=\"" + xml("Laatste minuut van dit blok. Rustig blijven doortrappen, cadans hoog.") + "\"/>";
+      }
       if (s[1] == null) return "    <FreeRide Duration=\"" + dur + "\" FlatRoad=\"1\">" + txt + "</FreeRide>";
       const lo = frac(s[1]), hi = frac(s[2]);
       if (i === 0 && isWarm(s)) return "    <Warmup Duration=\"" + dur + "\" PowerLow=\"" + lo + "\" PowerHigh=\"" + hi + "\">" + txt + "</Warmup>";
@@ -227,5 +252,5 @@
       "  <workout>\n" + body + "\n  </workout>\n</workout_file>\n";
   }
 
-  g.AlpeLogic = { adapt, score, match, plannedZones, actualZones, overlap, zoneOf, toZwo };
+  g.AlpeLogic = { adapt, score, match, plannedZones, actualZones, overlap, zoneOf, toZwo, hrRange, hrText };
 })(typeof window !== "undefined" ? window : globalThis);

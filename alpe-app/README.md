@@ -56,6 +56,19 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - **Meetblok**: elke binnentraining (vanaf 14 december 2026) begint met 5 minuten op 130 W en 6 minuten op 170 W. Deze wattages zijn vast, ook als je FTP verandert. Het meetblok vervangt een deel van de opwarming; de training wordt niet langer.
 - De app haalt je gemiddelde hartslag van minuut 6 tot 11 uit Strava (alleen als het vermogen daar binnen 8% van 170 W lag) en toont die bij de training en in de **Conditiemeter** (tab Indeling): een lijn over de weken, een oordeel per meting (normaal, veel hoger of veel lager dan je laatste metingen) en de trend van de laatste maand.
 
+### Hartslag per blok
+
+- Bij elk blok staat naast het vermogen ook de hartslag waarin je hoort te zitten, berekend uit je drempelhartslag (tab Indeling; standaard de ondergrens van zone 4 uit Strava, anders 168): zone 2 80 tot 86%, tempo 87 tot 92%, sweet spot 92 tot 96%, drempel 96 tot 101%. De bovenkant geldt voor het eind van een blok; de eerste 2 tot 3 minuten loopt je hartslag nog op.
+- In de Zwift-training (via intervals.icu) staan vermogen en hartslag in het bericht bij de start van elk blok, met tussentijdse coachberichten bij lange blokken (halverwege en in de laatste minuut).
+
+### Live-coach (tab Live)
+
+- Open de app in Chrome op je laptop naast Zwift (of op een Android-telefoon). Koppel je hartslagband en, als dat lukt, je trainer of vermogensmeter via Bluetooth. Druk op Start als je in Zwift begint.
+- De coach toont per blok je doel en wat je nu trapt (vermogen over 10 seconden, hartslag, cadans), en zegt het hardop als je afwijkt: te hard, onder het doel (met de stopregel na een minuut), hartslag te hoog voor het blok, of cadans te laag in ERG. Bij het meetblok vergelijkt hij je hartslag met je gemiddelde.
+- Na de training een nabespreking per blok. De officiële uitslag komt via Strava.
+- Werkt niet in Safari (iPhone/iPad). Staat je trainer maar één verbinding toe (die Zwift al heeft), dan coacht de app op hartslag en cadans van je hartslagband; in ERG houdt Zwift het vermogen vast.
+- Met "Demo zonder sensoren" kun je hem uitproberen: alles loopt tien keer zo snel.
+
 ### Extra trainingsdag
 
 - Zet vanaf een gekozen week een vierde dag aan (maandag, dinsdag, donderdag of zaterdag) met een maximale duur.
