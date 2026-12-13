@@ -30,7 +30,6 @@
       <a href="#week" data-view="week">Week</a>
       <a href="#schema" data-view="schema">Schema</a>
       <a href="#indeling" data-view="indeling">Indeling</a>
-      <a href="#live" data-view="live">Live</a>
       <a href="#alpe" data-view="alpe">Rekenmodel</a>
     </nav>
   </div>
@@ -103,46 +102,6 @@
 
   <section id="v-schema" hidden>
     <div id="schemaList"></div>
-  </section>
-
-  <section id="v-live" hidden>
-    <div class="live">
-      <div class="livebar">
-        <label class="f" for="liveSes">Training<select id="liveSes"></select></label>
-        <div class="liveconn">
-          <button class="btn" type="button" id="liveHr">Hartslagband koppelen</button>
-          <button class="btn" type="button" id="livePw">Trainer of vermogensmeter koppelen</button>
-          <button class="btn" type="button" id="liveDemo">Demo zonder sensoren</button>
-        </div>
-        <p class="sub" id="liveConnTxt"></p>
-      </div>
-      <div class="liveboard" id="liveBoard">
-        <div class="lv-step"><span class="sub" id="lvStepNo">Klaar om te starten</span><h2 id="lvStep">Kies een training en koppel je sensoren</h2><span class="sub" id="lvStepSub"></span></div>
-        <div class="lv-clock"><b class="num" id="lvLeft">0:00</b><span class="sub">nog in dit blok</span></div>
-        <div class="lv-grid">
-          <div class="lv-m" id="lvPwBox"><span class="sub">Vermogen (10 s)</span><b class="num" id="lvPw">–</b><span class="num tgt" id="lvPwT">doel –</span></div>
-          <div class="lv-m" id="lvHrBox"><span class="sub">Hartslag</span><b class="num" id="lvHr">–</b><span class="num tgt" id="lvHrT">doel –</span></div>
-          <div class="lv-m" id="lvCadBox"><span class="sub">Cadans</span><b class="num" id="lvCad">–</b><span class="num tgt" id="lvCadT">rpm</span></div>
-        </div>
-        <div class="lv-prog" id="lvProg"></div>
-        <div class="lv-next sub" id="lvNext"></div>
-        <div class="lv-msg" id="lvMsg">De coach zegt het hier, en hardop als spraak aan staat.</div>
-        <div class="lv-ctl">
-          <button class="btn primary" type="button" id="lvStart">Start</button>
-          <button class="btn" type="button" id="lvBack" title="10 seconden terug">−10 s</button>
-          <button class="btn" type="button" id="lvFwd" title="10 seconden vooruit">+10 s</button>
-          <label class="check" for="lvSpeak"><input type="checkbox" id="lvSpeak" checked> Spraak</label>
-          <button class="btn" type="button" id="lvStop">Stoppen</button>
-        </div>
-      </div>
-      <div class="lv-log"><h3>Coachberichten</h3><ol id="lvLog"></ol></div>
-      <div class="lv-sum" id="lvSum" hidden></div>
-      <ul class="advice">
-        <li class="info"><b>Zo gebruik je het</b>Open de app in Chrome op je laptop, naast Zwift (bijvoorbeeld rechts op een derde van het scherm). Koppel eerst Zwift met je trainer, daarna hier je hartslagband en, als dat lukt, je trainer. Start de training in Zwift en druk hier tegelijk op Start. Loopt het een paar seconden uit de pas, gebruik dan −10 s of +10 s.</li>
-        <li class="info"><b>Lukt de trainer niet?</b>Veel trainers staan maar één Bluetooth-verbinding toe, en die heeft Zwift al. Dan coacht de app alleen op hartslag; in ERG houdt Zwift je vermogen toch vast. Hartslagbanden staan meestal wel twee verbindingen toe.</li>
-        <li class="info"><b>Buiten met je Garmin Edge</b>Buiten werkt deze pagina niet. Je Edge krijgt de training via intervals.icu en piept zelf als je vermogen buiten het blok valt; de hartslagdoelen staan in de stapteksten.</li>
-      </ul>
-    </div>
   </section>
 
   <section id="v-indeling" hidden>
@@ -219,7 +178,6 @@
 <script src="/season.js"></script>
 <script src="/fuel.js"></script>
 <script src="/diet.js"></script>
-<script src="/live.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
