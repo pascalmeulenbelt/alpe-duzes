@@ -50,6 +50,12 @@ Persoonlijke trainingsapp naar 6× Alpe d'Huez op 3 juni 2027. Draait op Netlify
 - Bij de test vul je je gemiddelde vermogen over de 20 minuten in; de app neemt 95% daarvan als nieuwe FTP en alle wattages in het schema schuiven mee. Ongedaan maken kan.
 - Elke FTP-wijziging (test, handmatig of uit Strava) wordt bijgehouden.
 
+### Stopregel en conditiemeter (naar Nils van der Poel)
+
+- **Stopregel** bij elke training met blokken: zakt je vermogen meer dan 3% onder de onderkant van het doel en kom je er binnen een minuut niet bij, stop dan met de blokken, rij rustig uit en neem rust.
+- **Meetblok**: elke binnentraining (vanaf 14 december 2026) begint met 5 minuten op 130 W en 6 minuten op 170 W. Deze wattages zijn vast, ook als je FTP verandert. Het meetblok vervangt een deel van de opwarming; de training wordt niet langer.
+- De app haalt je gemiddelde hartslag van minuut 6 tot 11 uit Strava (alleen als het vermogen daar binnen 8% van 170 W lag) en toont die bij de training en in de **Conditiemeter** (tab Indeling): een lijn over de weken, een oordeel per meting (normaal, veel hoger of veel lager dan je laatste metingen) en de trend van de laatste maand.
+
 ### Extra trainingsdag
 
 - Zet vanaf een gekozen week een vierde dag aan (maandag, dinsdag, donderdag of zaterdag) met een maximale duur.
