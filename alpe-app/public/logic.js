@@ -219,6 +219,16 @@
     const o = opts || {};
     const steps = w.steps.filter((s) => s[0] > 0);
     const last = steps.length - 1;
+    // Aanmoediging (motivate.js): op vaste momenten in de training, los van de blokberichten.
+    const starts = [];
+    let tot = 0;
+    steps.forEach((s) => { starts.push(tot); tot += Math.round(s[0] * 60); });
+    const extra = [];
+    if (o.pep) {
+      if (o.pep.start) extra.push([Math.min(30, Math.round(tot / 10)), o.pep.start]);
+      if (o.pep.mid && tot >= 1800) extra.push([Math.round(tot / 2), o.pep.mid]);
+      if (o.pep.end) extra.push([last > 0 ? starts[last] + 20 : tot - 60, o.pep.end]);
+    }
     const body = steps.map((s, i) => {
       const dur = Math.round(s[0] * 60);
       const hr = o.lthr ? hrRange(s[1], s[2], o.lthr) : null;
@@ -237,6 +247,15 @@
         });
         if (hard && dur >= 600) txt += "<textevent timeoffset=\"" + (dur - 60) + "\" message=\"" + xml("Laatste minuut van dit blok. Rustig blijven doortrappen, cadans hoog.") + "\"/>";
       }
+      const offs = [0];
+      (txt.match(/timeoffset="(\d+)"/g) || []).forEach((m) => offs.push(+m.replace(/\D/g, "")));
+      extra.forEach((x) => {
+        let off = x[0] - starts[i];
+        if (off < 0 || off >= dur) return;
+        while (offs.some((v) => Math.abs(v - off) < 60) && off + 60 < dur) off += 60;
+        offs.push(off);
+        txt += "<textevent timeoffset=\"" + off + "\" message=\"" + xml(x[1]) + "\"/>";
+      });
       if (s[1] == null) return "    <FreeRide Duration=\"" + dur + "\" FlatRoad=\"1\">" + txt + "</FreeRide>";
       const lo = frac(s[1]), hi = frac(s[2]);
       if (i === 0 && isWarm(s)) return "    <Warmup Duration=\"" + dur + "\" PowerLow=\"" + lo + "\" PowerHigh=\"" + hi + "\">" + txt + "</Warmup>";

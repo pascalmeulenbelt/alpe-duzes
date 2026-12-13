@@ -325,6 +325,8 @@ nav.tabs::-webkit-scrollbar { display: none }
 .lightchart .hrdot.last { fill: var(--accent) }
 
 /* hartslag per blok */
-.steps td.hr { width: 1%; white-space: nowrap; text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; color: var(--k-drempel); padding-left: 4px }
+.steps td.hr { width: 1%; white-space: nowrap; text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; color: var(--fg); padding-left: 4px }
 .steps td.hr small { display: block; color: var(--muted); font-size: 11px }
 
+.pep { border-top: 1px solid var(--line); padding: 9px 14px; font-size: 13px; color: var(--fg); border-left: 4px solid var(--accent) }
+.pep b { color: var(--accent); margin-right: 6px; font-weight: 600 }

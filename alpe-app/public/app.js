@@ -700,6 +700,7 @@
       "<div class='s-title'><h3>" + esc(e.title) + "</h3><div class='chips'>" + chips + "</div></div></div>" +
       "<table class='steps'><tbody>" + stepRows(w) + "</tbody></table>" +
       "<div class='note'>" + esc(w.note) + "</div>" +
+      pepBlock(e) +
       (w.kind === "test" && !e.skip ? testBlock(e) : "") +
       stopRule(e) +
       measureLine(e) +
@@ -728,8 +729,15 @@
     const day = String(d.getUTCDate()).padStart(2, "0") + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
     return "Alpe " + day + " " + e.title + (e.w.adapted ? " (" + fmtH(minutes(e.w)) + ")" : "");
   }
+  function wkOf(e) { return WEEKS[Math.max(0, Math.min(WEEKS.length - 1, Math.floor((e.date - START) / (7 * DAY))))]; }
+  function pepOf(e) { return window.AlpeMotivate ? window.AlpeMotivate.pep(e, wkOf(e), EVENT) : null; }
+  function pepBlock(e) {
+    if (e.skip) return "";
+    const p = pepOf(e);
+    return p && p.card ? "<div class='pep'><b>Coach</b> " + esc(p.card) + "</div>" : "";
+  }
   function zwoText(e) {
-    return L.toZwo(e.w, { name: zwoName(e), ftp: state.ftp, lthr: lthr(), description: e.w.note + " Gemaakt voor FTP " + state.ftp + " W; Zwift rekent met de FTP in je Zwift-profiel." });
+    return L.toZwo(e.w, { name: zwoName(e), ftp: state.ftp, lthr: lthr(), pep: pepOf(e), description: e.w.note + " Gemaakt voor FTP " + state.ftp + " W; Zwift rekent met de FTP in je Zwift-profiel." });
   }
   // Wat er van een week naar intervals.icu gaat: alles vanaf vandaag, behalve overgeslagen en de Alpe-dag zelf.
   function icuWeek(wk) {
